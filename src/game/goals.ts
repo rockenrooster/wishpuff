@@ -50,6 +50,8 @@ export const GOALS: Goal[] = [
   { id: 'names5', name: 'Name Giver', text: 'Name 5 Dandelings', wishes: 60, ok: (s) => named(s) >= 5 },
   { id: 'hats5', name: 'Hat Lover', text: 'Own 5 things to wear', wishes: 120, ok: (s) => s.owned.outfit.length >= 5 },
   { id: 'pots4', name: 'Potter', text: 'Own 4 pots', wishes: 120, ok: (s) => s.owned.pot.length >= 4 },
+  { id: 'decor3', name: 'Meadow Maker', text: 'Put 3 decorations in the Meadow', wishes: 120, ok: (s) => s.owned.decor.length >= 3 },
+  { id: 'toys5', name: 'Toy Box Full', text: 'Own all 8 Meadow toys', wishes: 150, ok: (s) => s.owned.toy.length >= 5 },
   { id: 'dress10', name: 'Tiny Tailor', text: 'Dress up 10 Dandelings', wishes: 80, ok: (s) => s.meadow.plants.filter((p) => p.hat || p.face || p.neck).length >= 10 },
   { id: 'photos10', name: 'Shutterbug', text: 'Take 10 photos', wishes: 80, ok: (s) => st(s, 'photos') >= 10 },
   { id: 'daily5', name: 'Morning Dew', text: 'Finish 5 Daily Dews', wishes: 150, ok: (s) => st(s, 'dailies') >= 5 },

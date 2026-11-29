@@ -11,6 +11,7 @@ import { SHAPE, createVfx, type Vfx } from '../assets/art/vfx.ts';
 import { makeActor, type Actor } from '../assets/art/actors.ts';
 import { GLASSES, NECK, buildGlasses, buildHat, buildNeck } from '../assets/art/wardrobe.ts';
 import { buildChime, buildFireflyJar, buildKite, buildMusicBox, buildPinwheel, buildRainbow, buildSunLamp } from '../assets/art/toys.ts';
+import { DECOR, STALL, buildDecor, buildStall, lanternSpots } from '../assets/art/decor.ts';
 import type { AudioEngine, Haptics } from './audio.ts';
 import type { Save } from './save.ts';
 import type { Stage } from './stage.ts';
@@ -77,6 +78,13 @@ export class Meadow {
   /** seeds of a blown puff, drifting away (drawn with the stage's flying seeds) */
   private drifts: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; s: number }[] = [];
   private driftK = 0;
+  /** Dot's stall (she sits on its roof) and the decorations the player owns */
+  private stall: THREE.Mesh;
+  private dot: Actor;
+  private decor = new Map<string, THREE.Mesh>();
+  private lanterns = lanternSpots();
+  /** a tap on Dot's stall: open her shop */
+  onStall: () => void = () => {};
   onToast: (s: string) => void = () => {};
   /** new Dandelings came up from a blown puff (save them) */
   onPlanted: () => void = () => {};
@@ -107,11 +115,38 @@ export class Meadow {
     stage.scene.add(this.vfx.object3d);
     this.layout();
     this.dressAll();
+    this.stall = buildStall(stage.look);
+    this.stall.position.set(STALL.x, 0, STALL.z);
+    this.stall.rotation.y = STALL.ry;
+    stage.scene.add(this.stall);
+    this.dot = makeActor(stage.look, 'ladybug');
+    stage.scene.add(this.dot.group);
+    this.placeDecor();
     // Puff in the middle, in her pot, proud of them all
     stage.anim.setBase('proud');
     audio.startMusic('music.meadow');
     audio.setStems({ calm: 1, sparkle: 1, tension: 0, night: 0 });
     audio.loop('sfx.meadow.day', 0.55, 1.5);
+    // day and night follow the clock (the tray's button still swaps them)
+    const hour = new Date().getHours();
+    if (hour >= 20 || hour < 6) this.toggleNight();
+  }
+
+  /** the decorations the player owns, standing at their spots (built the first time) */
+  placeDecor(): void {
+    for (const d of DECOR) {
+      const have = this.save.owned.decor.includes(d.id);
+      let m = this.decor.get(d.id);
+      if (have && !m) {
+        m = buildDecor(this.stage.look, d.id) ?? undefined;
+        if (!m) continue;
+        m.position.set(d.x, 0, d.z);
+        m.rotation.y = d.ry;
+        this.stage.scene.add(m);
+        this.decor.set(d.id, m);
+      }
+      if (m) m.visible = have;
+    }
   }
 
   /** the newest plants, as many as the field holds, placed on the hill */
@@ -400,7 +435,7 @@ export class Meadow {
     this.stage.scene.add(a.group);
     const side = Math.random() < 0.5 ? -1 : 1;
     const v = { a, kind: k, t: 0, side, target: Math.floor(Math.random() * this.n), x: this.panX + side * 7, y: 3, z: -1 - Math.random() * 3, stops: 0, gone: false };
-    if (k === 'snail' || k === 'hedgehog') { v.x = this.panX + side * 2.6; v.y = 0; v.z = 1.75; }
+    if (k === 'snail' || k === 'hedgehog') { v.x = this.panX + side * 2.6; v.y = 0; v.z = 2.0; }
     if (k === 'bird') { v.x = this.panX + side * 3.2; v.y = 3.5; v.z = 1.8; }
     if (k === 'worm') { const d = this.field.dandy(v.target); v.x = d.x + 0.3; v.y = 0; v.z = d.z + 0.35; }
     this.visitors.push(v);
@@ -546,6 +581,12 @@ export class Meadow {
     const r = this.stage.renderer.domElement.getBoundingClientRect();
     this.v2.set(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(this.v2, this.stage.camera);
+    if (this.dressWith === null && this.ray.ray.distanceToPoint(this.v3.set(STALL.x, 0.7, STALL.z)) < 0.6) {
+      this.audio.play('sfx.ladybug');
+      this.haptics.pulse(10);
+      this.onStall();
+      return;
+    }
     // the nearest head to the ray
     let best = -1, bd = 0.5;
     const head = new THREE.Vector3();
@@ -652,6 +693,21 @@ export class Meadow {
       const flap = resting ? Math.sin(time * 2.5) * 0.5 : Math.sin(time * 14) * 1.1;
       if (f.a.parts.wingL) { f.a.parts.wingL.rotation.z = flap; f.a.parts.wingR.rotation.z = -flap; }
       if (resting && f.target < this.n) { const d = this.field.dandy(f.target); d.eyes = EYES.happy; d.blush = 1; d.lookY = 1; }
+    }
+    // Dot on her stall's roof: a little bob, looking about
+    const dg = this.dot.group;
+    dg.visible = true;
+    dg.position.set(STALL.x + Math.sin(STALL.ry) * 0.05, 1.33 + Math.abs(Math.sin(time * 1.7)) * 0.025, STALL.z + 0.06);
+    dg.rotation.set(0.15, STALL.ry + Math.sin(time * 0.45) * 0.7, 0);
+    dg.scale.setScalar(1.25);
+    if (this.dot.parts.wingL) { this.dot.parts.wingL.visible = false; this.dot.parts.wingR.visible = false; }
+    // the paper lanterns shine at night
+    const lm = this.decor.get('lanterns');
+    if (lm?.visible && this.stage.night > 0.3) {
+      for (const p of this.lanterns) {
+        this.kv.copy(p).applyAxisAngle(UP, lm.rotation.y).add(lm.position);
+        this.vfx.put(SHAPE.glow, this.kv.x, this.kv.y, this.kv.z, 0, 0, 0, 0.09, 0xffc070, 2.2 * this.stage.night, 0.32);
+      }
     }
     // friends drop by now and then
     this.visitT -= dt;
@@ -830,6 +886,9 @@ export class Meadow {
     this.stage.fogK = 1;
     for (const f of this.flies) this.stage.scene.remove(f.a.group);
     for (const v of this.visitors) this.stage.scene.remove(v.a.group);
+    this.stage.scene.remove(this.stall, this.dot.group);
+    this.stall.geometry.dispose();
+    for (const m of this.decor.values()) { this.stage.scene.remove(m); m.geometry.dispose(); }
     for (let j = 0; j < this.driftK; j++) this.stage.flying.set(j, 0, 0, 0, 0, 1, 0, 1, 0);
     this.audio.loop('sfx.bee', 0);
     for (const w of this.worn) this.stage.scene.remove(w.m);

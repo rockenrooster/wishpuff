@@ -266,3 +266,14 @@ body.left-handed #tray .tools { flex-direction: row-reverse; }
 #pointer .bob i { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid #e8322a; margin-top: -3px; }
 @keyframes wp-point { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
 @media (prefers-reduced-motion: reduce) { #pointer .bob { animation: none; } }
+/* Dot's Shop: tabs in two rows, today's picks say what kind they are; locked toys in the toy box */
+.card.shop .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 100%; box-sizing: border-box; background: #f0e2cc; border-radius: 0.8em; padding: 4px; }
+.card.shop .tabs button { border: 0; font: inherit; font-size: 0.74em; padding: 0.4em 0.1em; border-radius: 0.6em; background: transparent; color: var(--wp-cocoa); cursor: pointer; }
+.card.shop .tabs button.on { background: #fff; box-shadow: 0 2px 0 #e0c8a8; font-weight: 700; }
+.card.shop .tabs button:hover { background: rgba(255, 255, 255, 0.65); }
+.card.shop .tabs button:active { transform: scale(0.94); }
+.card.shop > .small { margin: 0; }
+.item .kd { font-size: 0.8em; font-weight: 700; color: #e8608e; text-transform: uppercase; letter-spacing: 0.04em; }
+.toybox .toy.locked { background: #f4ead8; border-style: dashed; color: #a08a78; }
+.toybox .toy.locked svg { color: #c0a890; }
+.toybox .toy.locked:hover { border-color: #e8608e; }

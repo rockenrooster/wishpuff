@@ -160,5 +160,23 @@ and not juddery"):**
 - **Shadows**: the shadow map was re-aimed only after the sun had moved 0.03 rad, so shadows stepped across the
   Day. Now it follows the sun every frame it moves (`stage.ts`), with no allocation (`fitShadowCamera`).
 
+**Build 14 (the owner's /goal "finish the project": the last details of PLAN.md):**
+- **Dot's stall in the Meadow** (section 14: "a little stall in the Meadow run by Dot"): a striped awning over a
+  counter of goods, Dot sitting on the roof looking about; tap it and her shop opens over the Meadow
+  (`buildStall` in `src/assets/art/decor.ts`). **Today's picks**: the shop opens on three things a quarter off (one
+  to wear, one pot or toy, one decoration), fixed for the date (`save.picks`), new ones tomorrow.
+- **Toys are collected** (section 14: shop, wishes): pinwheel, bubbles and butterflies to start with; kite, music
+  box, wind chime, firefly jar and sun lamp at Dot's stall (150-300) or from a wish. The toy box shows the locked
+  ones (a tap takes you to the stall). Anyone who already had the Meadow keeps every toy (`flags.toysV1`).
+- **Meadow decorations** (6, bought at the stall or wished for; they stand round the edges of the hill): toadstool
+  ring, flag bunting, little bench, birdbath, paper lanterns (they glow at night), lily pond.
+- **Wishes now give what they say** (section 12: a friend, an outfit, a pot, a toy, a decoration): "Sunshine every
+  morning" the sun lamp, "Rain that only waters" the watering-can pot, "A kite of my own" the kite, "Lanterns in
+  every tree" the paper lanterns, "A puddle to splash in" the lily pond, "A song for the owl" the music box (a thing
+  already owned: 200 wishes instead).
+- The Meadow's day and night follow the clock (20:00-06:00 is night; the button still swaps). Storm Watch's best
+  time shows on the title. A tap on Puff on the title may cost her a seed that floats away (section 16). Two more
+  goals (Meadow Maker, Toy Box Full): 42. The Album's Things page lists toys and decorations too.
+
 **Not done / next (the owner's playtest decides):** the owner's ears on all the sound (voice character, music mix);
 the difficulty after real play; installing on a phone (only when asked); Google Play is out of scope.

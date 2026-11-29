@@ -7,6 +7,7 @@ import { icon } from '../assets/ui/icons.ts';
 import type { DayDef, TaskDef } from '../sim/day.ts';
 import { DAYS_PER_WORLD, WORLDS, allDays, dailyColour, dailyDay, dayById, gentle, stormDay } from '../sim/days.ts';
 import { GLASSES, HATS, NECK, POTS } from '../assets/art/wardrobe.ts';
+import { DECOR } from '../assets/art/decor.ts';
 import { AudioEngine, Haptics } from './audio.ts';
 import { Flight, type FlightResult } from './flight.ts';
 import { Meadow, stageOf } from './meadow.ts';
@@ -20,6 +21,8 @@ import { Stage } from './stage.ts';
 import { Governor, PIXEL_CAP, gpuName, tierFor } from './tier.ts';
 
 const params = new URLSearchParams(location.search);
+/** the title's floating seeds use the stage's flying seeds from here up */
+const TITLE_SEEDS = 380;
 const $ = (id: string) => document.getElementById(id)!;
 declare const __BUILD__: string;
 const BUILD = typeof __BUILD__ === 'string' && __BUILD__ ? `build ${__BUILD__}` : 'dev build';
@@ -31,6 +34,21 @@ interface UpdaterPlugin {
 }
 
 type Screen = 'title' | 'map' | 'intro' | 'day' | 'end' | 'flight' | 'meadow';
+
+/** the Meadow's toys (PLAN.md section 13): three to start with, the rest from Dot's stall or a wish */
+const TOYS = [
+  { id: 'pinwheel', name: 'Pinwheel', price: 0 }, { id: 'bubbles', name: 'Bubble wand', price: 0 }, { id: 'butterfly', name: 'Butterflies', price: 0 },
+  { id: 'kite', name: 'Heart kite', price: 150 }, { id: 'musicbox', name: 'Music box', price: 200 }, { id: 'chime', name: 'Wind chime', price: 220 },
+  { id: 'fireflies', name: 'Firefly jar', price: 260 }, { id: 'sunlamp', name: 'Sun lamp', price: 300 },
+];
+type ShopTab = 'pick' | 'hat' | 'face' | 'neck' | 'pot' | 'toy' | 'decor';
+interface ShopItem { id: string; name: string; price: number }
+const KIND_NAME: Record<ShopTab, string> = { pick: '', hat: 'Hat', face: 'Glasses', neck: 'Neck', pot: 'Pot', toy: 'Toy', decor: 'Meadow' };
+function shopList(t: ShopTab): ShopItem[] {
+  return t === 'hat' ? HATS : t === 'face' ? GLASSES : t === 'neck' ? NECK : t === 'pot' ? POTS : t === 'toy' ? TOYS : t === 'decor' ? DECOR : [];
+}
+/** today's picks: a quarter off, in fives */
+const pickPrice = (p: number) => Math.max(5, Math.round((p * 0.75) / 5) * 5);
 
 /** Dandeling colours (puff.ts order): names and swatches */
 const COLOURS = ['Classic gold', 'Cream', 'Strawberry', 'Lavender', 'Sky blue', 'Mint', 'Peach', 'Coral', 'Silver', 'Moonglow', 'Rainbow', 'Golden'];
@@ -100,6 +118,8 @@ class App {
   play: Play | null = null;
   flight: Flight | null = null;
   meadow: Meadow | null = null;
+  /** seeds that let go on the title (a tap on her), floating off */
+  titleSeeds: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number }[] = [];
   current: DayDef | null = null;
   /** the wish: waiting for a swipe up (the pointer's start y) */
   wishArmed: { y0: number } | null = null;
@@ -125,6 +145,12 @@ class App {
     this.governor.enabled = setting === 'auto' && !forced;
     this.stage = new Stage(this.renderer, tier);
     this.applySettings();
+    // build 14: the Meadow's toys come from Dot's stall now; whoever already had the Meadow keeps every toy
+    if (!this.save.flags.toysV1) {
+      if (this.save.meadow.plants.length) for (const t of TOYS) if (t.price && !this.save.owned.toy.includes(t.id)) this.save.owned.toy.push(t.id);
+      this.save.flags.toysV1 = 1;
+      this.persist();
+    }
     this.resize();
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => (document.hidden ? this.sleep() : this.wake()));
@@ -289,6 +315,21 @@ class App {
     this.stage.anim.play(Math.random() < 0.5 ? 'giggle' : 'happy');
     this.audio.play('vox.giggle');
     this.haptics.pulse(10);
+    // she is fragile even here (PLAN.md section 16): now and then a seed lets go and floats off
+    const f = this.stage.puff;
+    if (Math.random() < 0.35 && this.titleSeeds.length < 12) {
+      for (let tries = 0; tries < 16; tries++) {
+        const k = Math.floor(Math.random() * f.seedsPer);
+        if (!f.attached(0, k)) continue;
+        const at = new THREE.Vector3(), dir = new THREE.Vector3();
+        f.seedTip(0, k, at, dir);
+        f.setAttached(0, k, false);
+        this.titleSeeds.push({ x: at.x, y: at.y, z: at.z, vx: dir.x * 0.3 + 0.25, vy: 0.3 + Math.max(0, dir.y) * 0.3, vz: dir.z * 0.3, age: 0 });
+        this.audio.play('sfx.seed.pip', { delay: 0.1 });
+        this.audio.play('vox.eep', { delay: 0.3 });
+        break;
+      }
+    }
   }
 
   // ---- the loop ----------------------------------------------------------------------------------
@@ -314,19 +355,32 @@ class App {
     if (this.debug) $('debug').textContent = `${this.stage.tier} x${this.governor.scale} p90 ${this.governor.p90().toFixed(1)} ms ${this.play ? `t ${this.play.day.t.toFixed(1)} kept ${(this.play.day.kept * 100).toFixed(0)}%` : ''}`;
   }
 
-  /** The title's gentle life: the light drifts through the day, a breeze now and then. */
+  /** The title's gentle life: the light drifts through the day, a breeze now and then, a lost seed floats away. */
   titleIdle(dt: number): void {
     const st = this.stage;
     st.clock = 0.42 + Math.sin(this.time * 0.05) * 0.1;
     st.night = 0;
     st.wind.set(Math.sin(this.time * 0.4) * 0.15, 0, 0.15);
     st.look.uniforms.uWind.value.set(Math.sin(this.time * 0.4) * 0.2, 0, 0);
-    void dt;
+    this.titleSeeds.forEach((s, k) => {
+      s.age += dt;
+      s.vx += (0.35 - s.vx) * dt * 0.5; s.vy += (0.12 - s.vy) * dt * 0.4;
+      s.x += (s.vx + Math.sin(s.age * 2.6 + k) * 0.15) * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      st.flying.set(TITLE_SEEDS + k, s.x, s.y, s.z, s.vx * 0.2, 1, s.vz * 0.2, 1, Math.min(1, s.age * 4) * Math.max(0, Math.min(1, (7 - s.age) / 1.5)));
+    });
+    if (this.titleSeeds.length && this.titleSeeds.every((s) => s.age > 7)) this.clearTitleSeeds();
+  }
+
+  /** the title's floating seeds go (they would hang in the air of the next screen) */
+  clearTitleSeeds(): void {
+    for (let k = 0; k < this.titleSeeds.length; k++) this.stage.flying.set(TITLE_SEEDS + k, 0, 0, 0, 0, 1, 0, 1, 0);
+    this.titleSeeds.length = 0;
   }
 
   // ---- screens -----------------------------------------------------------------------------------
 
   setScreen(s: Screen): void {
+    if (s !== 'title') this.clearTitleSeeds();
     this.screen = s;
     document.body.dataset.screen = s;
     $('tray').style.visibility = '';
@@ -357,7 +411,7 @@ class App {
         </div>
         <div class="row">
           <button class="wp-btn sky small hit" data-a="daily">${icon('drop', 20)} Daily Dew${this.save.daily.day === this.today() && this.save.daily.done ? ` ${icon('check', 16)}` : ''}</button>
-          ${this.save.days['1-20'] ? `<button class="wp-btn lilac small hit" data-a="storm">${icon('seed', 20)} Storm Watch</button>` : ''}
+          ${this.save.days['1-20'] ? `<button class="wp-btn lilac small hit" data-a="storm">${icon('seed', 20)} Storm Watch${this.save.storm.best ? ` <span class="ct">${Math.floor(this.save.storm.best / 60)}:${String(this.save.storm.best % 60).padStart(2, '0')}</span>` : ''}</button>` : ''}
           <button class="wp-btn cream small hit" data-a="album">${icon('album', 20)} Album</button>
         </div>
         <div class="row">
@@ -371,7 +425,7 @@ class App {
       play: () => (this.save.name && this.save.flags.named ? this.showMap() : this.nameCard(() => this.showMap())),
       settings: () => { this.audio.play('ui.open'); this.settingsCard(); },
       meadow: () => this.showMeadow(),
-      shop: () => { this.audio.play('ui.open'); this.shopCard('hat'); },
+      shop: () => { this.audio.play('ui.open'); this.shopCard(); },
       daily: () => this.intro(dailyDay(this.today())),
       storm: () => this.startStorm(),
       album: () => { this.audio.play('ui.open'); this.albumCard(); },
@@ -561,11 +615,11 @@ class App {
         ${list.map((w, i) => `<button class="wp-btn ${['sky', 'blossom', 'clover'][i]} hit wishopt" data-a="w${i}">${icon('wish', 22)} ${esc(w)}</button>`).join('')}
       </div>`;
     // every wish comes true (PLAN.md section 12): a hat, a pot, more Dandelings or Wishes
-    const GIFTS: Record<number, ({ hat: string } | { pot: string } | { wishes: number } | { plants: number })[]> = {
-      1: [{ wishes: 150 }, { wishes: 150 }, { hat: 'sunhat' }],
-      2: [{ hat: 'antennae' }, { pot: 'bucket' }, { wishes: 250 }],
-      3: [{ hat: 'partyhat' }, { wishes: 250 }, { hat: 'flowercrown' }],
-      4: [{ hat: 'beanie' }, { pot: 'mug' }, { hat: 'tophat' }],
+    const GIFTS: Record<number, ({ hat: string } | { pot: string } | { wishes: number } | { plants: number } | { toy: string } | { decor: string })[]> = {
+      1: [{ wishes: 150 }, { toy: 'sunlamp' }, { hat: 'sunhat' }],
+      2: [{ hat: 'antennae' }, { pot: 'wcan' }, { wishes: 250 }],
+      3: [{ hat: 'partyhat' }, { toy: 'kite' }, { hat: 'flowercrown' }],
+      4: [{ decor: 'lanterns' }, { decor: 'pond' }, { toy: 'musicbox' }],
       5: [{ hat: 'crown' }, { plants: 30 }, { pot: 'golden' }],
     };
     const choose = (i: number) => {
@@ -576,6 +630,13 @@ class App {
       if ('hat' in g) { if (!this.save.owned.outfit.includes(g.hat)) this.save.owned.outfit.push(g.hat); this.save.wearing.hat = g.hat; came = HATS.find((h) => h.id === g.hat)?.name.toLowerCase() ?? 'a hat'; }
       if ('pot' in g) { if (!this.save.owned.pot.includes(g.pot)) this.save.owned.pot.push(g.pot); came = POTS.find((h) => h.id === g.pot)?.name.toLowerCase() ?? 'a pot'; }
       if ('wishes' in g) { this.save.wishes += g.wishes; came = `${g.wishes} extra wishes`; }
+      if ('toy' in g || 'decor' in g) {
+        const t: ShopTab = 'toy' in g ? 'toy' : 'decor';
+        const id = 'toy' in g ? g.toy : g.decor;
+        const name = shopList(t).find((x) => x.id === id)?.name.toLowerCase() ?? 'a surprise';
+        if (this.ownedOf(t).includes(id)) { this.save.wishes += 200; came = `${name} (you had one already: 200 extra wishes)`; }
+        else { this.ownedOf(t).push(id); came = t === 'toy' ? `a ${name} for the Meadow's toy box` : `a ${name} in the Meadow`; }
+      }
       if ('plants' in g) {
         const m = this.save.meadow;
         for (let k = 0; k < g.plants; k++) m.plants.push({ id: m.next++, colour: 1 + (k % 11), x: 0, z: 0, born: Date.now() - 6 * 3600000 });
@@ -768,10 +829,19 @@ class App {
     }));
     m.onDress = () => { this.persist(); this.checkGoals(); };
     m.onPlanted = () => { this.persist(); this.checkGoals(); $('mcount').textContent = String(this.save.meadow.plants.length); };
+    m.onStall = () => this.meadowShop();
     if (puffs && !this.save.flags.blowHint) { this.save.flags.blowHint = true; this.persist(); window.setTimeout(() => this.toast('Swipe up on a puff to blow its seeds!'), 3800); }
     this.checkGoals();
     if (!n) this.toast('Make a wish to plant your first Dandelings here');
     else this.toast('Tap a Dandeling. Hold one to name it.');
+  }
+
+  /** Dot's Shop from her stall in the Meadow: the tray hides while it is open, and the Meadow carries on behind it. */
+  meadowShop(tab: ShopTab = 'pick'): void {
+    $('screen').innerHTML = '';
+    $('tray').style.visibility = 'hidden';
+    this.audio.play('ui.open');
+    this.shopCard(tab, () => { $('tray').style.visibility = ''; this.checkGoals(); });
   }
 
   /** The Meadow's toy box: eight toys in a grid; one tap plays one (and closes the box). */
@@ -786,9 +856,10 @@ class App {
       ['fireflies', 'Fireflies', () => m.fireflies()],
       ['sunlamp', 'Sun lamp', () => m.sunLamp()],
     ];
+    const have = (id: string) => TOYS.some((t) => t.id === id && t.price === 0) || this.save.owned.toy.includes(id);
     const box = document.createElement('div');
     box.className = 'wp-card toybox';
-    box.innerHTML = `<div class="grid">${toys.map(([id, name]) => `<button class="toy hit" data-toy="${id}">${icon(id, 30)}<span>${name}</span></button>`).join('')}</div>
+    box.innerHTML = `<div class="grid">${toys.map(([id, name]) => `<button class="toy hit ${have(id) ? '' : 'locked'}" data-toy="${id}">${icon(have(id) ? id : 'lock', 30)}<span>${have(id) ? name : `${icon('wish', 12)} ${TOYS.find((t) => t.id === id)?.price ?? ''}`}</span></button>`).join('')}</div>
       <button class="wp-btn small cream hit" data-a="close">${icon('close', 18)} Close</button>`;
     $('screen').innerHTML = '';
     $('screen').appendChild(box);
@@ -796,8 +867,9 @@ class App {
     const close = () => { box.remove(); $('tray').style.visibility = ''; };
     box.querySelectorAll<HTMLElement>('[data-toy]').forEach((b) => b.addEventListener('click', () => {
       this.audio.play('ui.tap');
-      toys.find((t) => t[0] === b.dataset.toy)?.[2]();
       close();
+      if (!have(b.dataset.toy!)) { this.meadowShop('toy'); return; }
+      toys.find((t) => t[0] === b.dataset.toy)?.[2]();
     }));
     this.on(box, { close: () => { this.audio.play('ui.tap'); close(); } });
   }
@@ -1022,52 +1094,96 @@ class App {
     this.stage.setOutfit(w.hat, w.pot, w.face, w.neck);
   }
 
-  /** Dot's Shop: hats, glasses, neck things and pots for her, bought with Wishes; she wears them at once. */
-  shopCard(tab: 'hat' | 'face' | 'neck' | 'pot'): void {
-    const owned = this.save.owned;
-    const list = tab === 'hat' ? HATS : tab === 'face' ? GLASSES : tab === 'neck' ? NECK : POTS;
-    const ownedList = tab === 'pot' ? owned.pot : owned.outfit;
-    const wearing = this.save.wearing[tab];
-    const items = list.map((it) => {
-      const have = it.price === 0 || ownedList.includes(it.id);
-      const on = wearing === it.id;
-      const can = this.save.wishes >= it.price;
-      return `<button class="item hit ${on ? 'on' : ''} ${have ? 'have' : can ? '' : 'poor'}" data-i="${it.id}">
-        <span class="nm">${esc(it.name)}</span>
-        <span class="pr">${on ? `${icon('check', 14)} Wearing` : have ? 'Wear' : `${icon('wish', 14)} ${it.price}`}</span></button>`;
+  /** what the player owns of a kind of thing */
+  private ownedOf(t: ShopTab): string[] {
+    const o = this.save.owned;
+    return t === 'pot' ? o.pot : t === 'toy' ? o.toy : t === 'decor' ? o.decor : o.outfit;
+  }
+
+  /** Today at Dot's stall (PLAN.md section 14): one thing to wear, one pot or toy, one decoration; fixed for the date. */
+  todaysPicks(): [ShopTab, ShopItem][] {
+    const s = this.save;
+    const day = this.today();
+    if (s.picks.day !== day) {
+      let seed = (day * 2654435761) >>> 0;
+      const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+      const from = (c: [ShopTab, ShopItem][]) => {
+        const free = c.filter(([t, it]) => it.price > 0 && !this.ownedOf(t).includes(it.id));
+        return free.length ? free[Math.floor(r() * free.length)] : null;
+      };
+      const of = (t: ShopTab) => shopList(t).map((it) => [t, it] as [ShopTab, ShopItem]);
+      const got = [from([...of('hat'), ...of('face'), ...of('neck')]), from([...of('pot'), ...of('toy')]), from(of('decor'))];
+      s.picks = { day, items: got.filter((x): x is [ShopTab, ShopItem] => !!x).map(([t, it]) => `${t}:${it.id}`) };
+      this.persist();
+    }
+    const out: [ShopTab, ShopItem][] = [];
+    for (const k of s.picks.items) {
+      const [t, id] = k.split(':') as [ShopTab, string];
+      const it = shopList(t).find((x) => x.id === id);
+      if (it) out.push([t, it]);
+    }
+    return out;
+  }
+
+  /**
+   * Dot's Shop (her stall in the Meadow, or from the title): today's three picks a quarter off, then everything by
+   * kind: hats, glasses, neck things and pots (she wears them at once), toys (for the Meadow's toy box) and decorations
+   * (they stand in the Meadow). `back` runs when it closes (the title by default).
+   */
+  shopCard(tab: ShopTab = 'pick', back?: () => void): void {
+    const s = this.save;
+    const done = back ?? (() => this.showTitle());
+    const TABS: [ShopTab, string][] = [['pick', 'Today'], ['hat', 'Hats'], ['face', 'Glasses'], ['neck', 'Neck'], ['pot', 'Pots'], ['toy', 'Toys'], ['decor', 'Meadow']];
+    const worn = (t: ShopTab) => (t === 'hat' || t === 'face' || t === 'neck' || t === 'pot' ? s.wearing[t] : null);
+    const rows: [ShopTab, ShopItem, number][] = tab === 'pick' ? this.todaysPicks().map(([t, it]) => [t, it, pickPrice(it.price)]) : shopList(tab).map((it) => [tab, it, it.price]);
+    const items = rows.map(([t, it, price]) => {
+      const have = it.price === 0 || this.ownedOf(t).includes(it.id);
+      const on = worn(t) === it.id;
+      const can = s.wishes >= price;
+      const label = on ? `${icon('check', 14)} Wearing` : have ? (t === 'toy' ? 'In the toy box' : t === 'decor' ? 'In the Meadow' : 'Wear') : `${icon('wish', 14)} ${price}`;
+      return `<button class="item hit ${on ? 'on' : ''} ${have ? 'have' : can ? '' : 'poor'}" data-t="${t}" data-i="${it.id}" data-p="${price}">${tab === 'pick' ? `<span class="kd">${KIND_NAME[t]}</span>` : ''}<span class="nm">${esc(it.name)}</span><span class="pr">${label}</span></button>`;
     }).join('');
+    const w = worn(tab);
+    const none = w !== null && tab !== 'pot' ? `<button class="item hit ${w ? '' : 'on'}" data-t="${tab}" data-i="" data-p="0"><span class="nm">${tab === 'hat' ? 'No hat' : tab === 'face' ? 'No glasses' : 'Nothing'}</span><span class="pr">${w ? 'Wear' : `${icon('check', 14)} Wearing`}</span></button>` : '';
     $('cards').innerHTML = `
       <div class="wp-card card shop">
-        <div class="shoptop"><b>${icon('ladybug', 22)} Dot's Shop</b><span class="wp-pill">${icon('wish', 16)} ${this.save.wishes}</span></div>
-        <div class="seg"><button class="hit ${tab === 'hat' ? 'on' : ''}" data-tab="hat">Hats</button><button class="hit ${tab === 'face' ? 'on' : ''}" data-tab="face">Glasses</button><button class="hit ${tab === 'neck' ? 'on' : ''}" data-tab="neck">Neck</button><button class="hit ${tab === 'pot' ? 'on' : ''}" data-tab="pot">Pots</button></div>
-        <div class="items">${tab !== 'pot' ? `<button class="item hit ${wearing ? '' : 'on'}" data-i=""><span class="nm">${tab === 'hat' ? 'No hat' : tab === 'face' ? 'No glasses' : 'Nothing'}</span><span class="pr">${wearing ? 'Wear' : `${icon('check', 14)} Wearing`}</span></button>` : ''}${items}</div>
+        <div class="shoptop"><b>${icon('ladybug', 22)} Dot's Shop</b><span class="wp-pill">${icon('wish', 16)} ${s.wishes}</span></div>
+        <div class="tabs">${TABS.map(([id, label]) => `<button class="hit ${id === tab ? 'on' : ''}" data-tab="${id}">${label}</button>`).join('')}</div>
+        ${tab === 'pick' ? `<p class="small">${rows.length ? 'Today at my stall, a quarter off! New things tomorrow.' : 'Nothing new today: you have everything I make!'}</p>` : ''}
+        <div class="items">${none}${items}</div>
         <button class="wp-btn hit" data-a="close">${icon('check', 22)} Done</button>
       </div>`;
     const card = $('cards');
-    card.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui.tab'); this.shopCard(b.dataset.tab as 'hat' | 'face' | 'neck' | 'pot'); }));
+    card.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui.tab'); this.shopCard(b.dataset.tab as ShopTab, back); }));
     card.querySelectorAll<HTMLElement>('[data-i]').forEach((b) => b.addEventListener('click', () => {
-      const id = b.dataset.i!;
-      const it = list.find((x) => x.id === id);
-      if (it && it.price > 0 && !ownedList.includes(id)) {
-        if (this.save.wishes < it.price) { this.audio.play('ui.nope'); this.toast('Not enough wishes yet'); return; }
-        this.save.wishes -= it.price;
-        ownedList.push(id);
-        this.checkGoals();
+      const t = b.dataset.t as ShopTab, id = b.dataset.i!, price = Number(b.dataset.p);
+      const it = shopList(t).find((x) => x.id === id);
+      const list = this.ownedOf(t);
+      if (it && it.price > 0 && !list.includes(id)) {
+        if (s.wishes < price) { this.audio.play('ui.nope'); this.toast('Not enough wishes yet'); return; }
+        s.wishes -= price;
+        list.push(id);
         this.audio.play('ui.buy');
         this.audio.play('vox.yay', { delay: 0.2 });
+        if (t === 'toy') this.toast(`${it.name}: in the Meadow's toy box!`);
+        if (t === 'decor') { this.toast(`${it.name}: it is in the Meadow now!`); this.meadow?.placeDecor(); }
+        this.checkGoals();
+      } else if (t === 'toy' || t === 'decor') {
+        this.audio.play('ui.tap');
+        this.toast(t === 'toy' ? "It is in the Meadow's toy box" : 'It is in the Meadow');
+        return;
       } else {
-        this.audio.play(tab === 'pot' ? 'sfx.pot' : tab === 'face' ? 'sfx.glasses' : id === 'wings' ? 'sfx.wings' : id === 'pearls' ? 'sfx.pearls' : tab === 'neck' ? 'sfx.dress' : 'ui.wear');
+        this.audio.play(t === 'pot' ? 'sfx.pot' : t === 'face' ? 'sfx.glasses' : id === 'wings' ? 'sfx.wings' : id === 'pearls' ? 'sfx.pearls' : t === 'neck' ? 'sfx.dress' : 'ui.wear');
         if (id) this.audio.play('vox.hehe', { delay: 0.35 });
       }
-      if (tab === 'pot') this.save.wearing.pot = id || 'terracotta';
-      else this.save.wearing[tab] = id;
+      if (t === 'pot') s.wearing.pot = id || 'terracotta';
+      else if (t === 'hat' || t === 'face' || t === 'neck') s.wearing[t] = id;
+      if (t !== 'toy' && t !== 'decor') { this.wear(); this.stage.anim.play('happy'); }
       this.persist();
-      this.wear();
-      this.stage.anim.play('happy');
-      this.shopCard(tab);
+      this.shopCard(tab, back);
     }));
-    this.on(card, { close: () => { card.innerHTML = ''; this.showTitle(); } });
-    $('screen').innerHTML = '';
+    this.on(card, { close: () => { card.innerHTML = ''; done(); } });
+    if (!this.meadow) $('screen').innerHTML = '';
   }
 
   /** The Album (PLAN.md section 16): seasons, friends, the weather diary, her things, photos and goals, as tabs. */
@@ -1109,6 +1225,7 @@ class App {
         return `<h3>${title} · ${list.filter(has).length}/${list.length}</h3><div class="things">${list.map((it) => `<span class="th ${has(it) ? 'got' : ''}">${esc(it.name)}</span>`).join('')}</div>`;
       };
       body = sec('Hats', HATS, s.owned.outfit) + sec('Glasses', GLASSES, s.owned.outfit) + sec('Neck', NECK, s.owned.outfit) + sec('Pots', POTS, s.owned.pot)
+        + sec('Toys', TOYS, s.owned.toy) + sec('Meadow', DECOR, s.owned.decor)
         + `<button class="wp-btn small butter hit" data-a="shop">${icon('ladybug', 18)} Dot's Shop</button>`;
     } else if (tab === 'photos') {
       body = `<h3>Photos · ${loadPhotos(this.store).length}</h3>
@@ -1125,7 +1242,7 @@ class App {
         <div class="page">${body}</div>
         <button class="wp-btn hit" data-a="close">${icon('check', 22)} Close</button>
       </div>`;
-    this.on($('cards'), { close: () => { $('cards').innerHTML = ''; }, shop: () => { $('cards').innerHTML = ''; this.shopCard('hat'); } });
+    this.on($('cards'), { close: () => { $('cards').innerHTML = ''; }, shop: () => { $('cards').innerHTML = ''; this.shopCard(); } });
     $('cards').querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui.tab'); this.albumCard(b.dataset.tab!); }));
     $('cards').querySelectorAll<HTMLElement>('[data-p]').forEach((el) => el.addEventListener('click', () => this.photoCard(Number(el.dataset.p))));
   }

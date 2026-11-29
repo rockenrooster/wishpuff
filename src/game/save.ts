@@ -15,7 +15,7 @@ export interface Save {
   name: string;
   days: Record<string, DayRecord>;
   wishes: number;
-  owned: { outfit: string[]; pot: string[]; toy: string[] };
+  owned: { outfit: string[]; pot: string[]; toy: string[]; decor: string[] };
   wearing: { hat: string; pot: string; face: string; neck: string };
   friends: string[];
   diary: string[];
@@ -23,6 +23,8 @@ export interface Save {
   meadow: { plants: { id: number; colour: number; x: number; z: number; born: number; name?: string; hat?: string; face?: string; neck?: string }[]; next: number };
   daily: { day: number; done: boolean };
   storm: { best: number };
+  /** Dot's three picks of the day ("tab:id"), fixed for that date */
+  picks: { day: number; items: string[] };
   flags: Record<string, boolean | number>;
   stats: Record<string, number>;
   settings: Settings;
@@ -33,8 +35,8 @@ export interface Save {
 export function freshSave(): Save {
   return {
     v: 1, name: 'Puff', days: {}, wishes: 0,
-    owned: { outfit: [], pot: ['terracotta'], toy: [] }, wearing: { hat: '', pot: 'terracotta', face: '', neck: '' },
-    friends: [], diary: [], goals: {}, meadow: { plants: [], next: 1 }, daily: { day: 0, done: false }, storm: { best: 0 },
+    owned: { outfit: [], pot: ['terracotta'], toy: [], decor: [] }, wearing: { hat: '', pot: 'terracotta', face: '', neck: '' },
+    friends: [], diary: [], goals: {}, meadow: { plants: [], next: 1 }, daily: { day: 0, done: false }, storm: { best: 0 }, picks: { day: 0, items: [] },
     flags: {}, stats: {},
     settings: { music: 0.7, sfx: 0.85, haptics: true, tier: 'auto', reducedMotion: null, mic: false, leftHanded: false, gentle: false },
     perf: { tier: '', scale: 1 },

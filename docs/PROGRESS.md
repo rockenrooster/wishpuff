@@ -68,7 +68,31 @@ update" against build-8.
 **Bot report:** World 1 careful 87-100% fluff, mostly 3 stars; novice 59-100%. Worlds 3-5 Days 10-20: careful
 85-100% (2-3 stars), novice 64-97% (1-3 stars).
 
-**Not done / next (the owner's playtest decides):** the owner's ears on the sound (voice character, music mix); the
-difficulty after real play; more Meadow toys (pinwheel, bubbles, kite), dressing Dandelings; stickers on photos; the
-microphone blow; reduced-motion and left-handed options are in the save but only partly used; the second 12R install
-(not asked); Google Play is out of scope.
+**Before morning (build 10):**
+- **Goals** (`src/game/goals.ts`): 40 little achievements with Wishes (first drink, pets, catches, sneezes stopped,
+  windows, Dot's lunch, a flawless puff Day, stars, wishes, seeds landed, Meadow size, colours, names, things owned,
+  dressed Dandelings, photos, Daily Dews, Storm Watch times, each season, friends met, free flights). Checked after
+  Days, flights, Storm Watch, shopping, naming, photos and the Meadow; each new one is a toast with a chime. The Album
+  lists them all. The Day's counts now add up in `save.stats`.
+- **Free flights**: when Dandelings are puffs, the Meadow shows "Free flight": their seeds fly a course from a random
+  world (30 + 6 a puff, 140 at most), landers become new Dandelings, wishes for landers and dew; the puffs that flew go
+  back to bud (puffs again in about six hours), so it cannot be farmed.
+- **Dress-up in the Meadow**: the hat button opens a bar of everything owned; pick one and tap Dandelings (tap again:
+  off; "Take off" clears both). Each worn item is a mesh sharing the item's geometry, placed on the head every frame.
+- **More to wear**: 5 hats (berry beret, daisy bucket hat, fluffy earmuffs, chef's hat, starry wizard hat), a second
+  slot for **glasses** (round specs, heart glasses, star glasses, flip-up shades; Dot's Shop has a Glasses tab; she
+  wears a hat and glasses together), 4 pots (blue glaze, egg cup, wicker basket, yellow rain boot). Now 13 hats,
+  4 glasses, 10 pots.
+- **Meadow toys**: a heart kite on a string from Puff's leaf (everyone watches it), a music box on a stone (a new baked
+  sound `sfx.musicbox`: a little waltz on a comb that winds down; the meadow sways and hums, notes rise), and a
+  **rainbow** after the rain (not at night) that fits the view.
+- **Settings**: Gentle mode (`gentle()` in `days.ts`: every third bump or gust stays away unless a task needs it,
+  wind x0.85, warnings 1.3x sooner; not in Storm Watch) and Left-handed (mirrors the tool tray).
+- `tools/audio/bake.ts <prefix>` now keeps the other sounds' manifest lines (it used to zero them).
+- Tests: 10 (a gentle-mode test added). Checked on the emulator: every new hat, glasses and pot, the kite, music box,
+  rainbow, dress-up bar, glasses tab, settings, goals list, and a free flight end to end.
+
+**Not done / next (the owner's playtest decides):** the owner's ears on the sound (voice character, music mix,
+the music box); the difficulty after real play; the rest of the planned Meadow toys (pinwheel, wind chime, firefly
+jar, sun lamp); stickers on photos; scarves/bows for Dandelings; the second 12R install (not asked); Google Play is
+out of scope.

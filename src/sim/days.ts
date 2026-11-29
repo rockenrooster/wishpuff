@@ -319,6 +319,22 @@ export function allDays(): DayDef[] {
 }
 
 /** The Daily Dew (PLAN.md section 15): one seeded Day for each date, from a later world's pool, with a twist. */
+/**
+ * Gentle mode (Settings): every third bump or gust stays away (never one a task needs), the wind is softer and the
+ * warnings come sooner. The stars ask the same.
+ */
+export function gentle(def: DayDef): DayDef {
+  const need = new Set(def.tasks.map((t) => t.kind));
+  const WIND = new Set<EventKind>(['gust', 'swirl', 'wind', 'draft', 'colddraft']);
+  const BUMPS = new Set<EventKind>(['kitten', 'child', 'ball', 'vacuum', 'mower', 'acorn', 'bird', 'squirrel', 'owl', 'fireworks', 'snowslide', 'hail', 'thunder', 'downpour']);
+  const keepWind = need.has('catch') || need.has('window');
+  let k = 0;
+  const events = def.events
+    .filter((e) => !((BUMPS.has(e.kind) || (WIND.has(e.kind) && !keepWind)) && ++k % 3 === 2))
+    .map((e) => (WIND.has(e.kind) ? { ...e, power: (e.power ?? 1) * 0.85 } : e));
+  return { ...def, events, gentle: true };
+}
+
 export function dailyDay(dateKey: number): DayDef {
   const r = rng(dateKey * 2654435761);
   const w = 2 + Math.floor(r() * 4);

@@ -82,6 +82,7 @@ export const SOUNDS: SoundDef[] = [
   { id: 'sfx.end.1', files: ["sfx_end_1_0.ogg"], bus: 'sfx', poly: 3, gapMs: 0, seconds: 3.83, peakDb: -5.5, loudDb: -20 },
   { id: 'sfx.end.2', files: ["sfx_end_2_0.ogg"], bus: 'sfx', poly: 3, gapMs: 0, seconds: 3.829, peakDb: -6.4, loudDb: -20 },
   { id: 'sfx.end.3', files: ["sfx_end_3_0.ogg"], bus: 'sfx', poly: 3, gapMs: 0, seconds: 3.986, peakDb: -4.1, loudDb: -20 },
+  { id: 'sfx.musicbox', files: ["sfx_musicbox_0.ogg"], bus: 'sfx', poly: 3, gapMs: 0, seconds: 11.329, peakDb: -7.8, loudDb: -21 },
   { id: 'ui.tap', files: ["ui_tap_0.ogg","ui_tap_1.ogg","ui_tap_2.ogg"], bus: 'ui', poly: 3, gapMs: 30, seconds: 0.26, peakDb: -13.2, loudDb: -27 },
   { id: 'ui.star', files: ["ui_star_0.ogg"], bus: 'ui', poly: 3, gapMs: 0, seconds: 1.703, peakDb: -7.1, loudDb: -21 },
   { id: 'vox.giggle', files: ["vox_giggle_0.ogg","vox_giggle_1.ogg","vox_giggle_2.ogg","vox_giggle_3.ogg","vox_giggle_4.ogg","vox_giggle_5.ogg"], bus: 'vox', poly: 1, gapMs: 300, seconds: 0.616, peakDb: -8.4, loudDb: -20 },

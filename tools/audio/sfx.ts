@@ -569,6 +569,29 @@ export const SFX: Recipe[] = [
       return reverb(out, 0.4, 1.3, 0.4);
     },
   })),
+  // ---- the Meadow's music box: a little waltz on a steel comb that winds down at the end ----
+  {
+    id: 'sfx.musicbox', bus: 'sfx', count: 1, db: -21,
+    render() {
+      const out = buf(10.5);
+      // a tine rings with the beam's partials (1, 6.27, 17.5) and the box's octave
+      const tine = (f: number, at: number, amp: number) => {
+        modal(out, f, [[1, 1, 1.3], [2.0, 0.07, 0.5], [6.27, 0.11, 0.1], [17.5, 0.025, 0.035]], at, amp, 0.001);
+        hiss(out, at, 0.012, (t) => (1 - t / 0.012) * amp * 0.05, 'hp', 5000, 0.7, Math.round(f));
+      };
+      const tune = [[7, 4, 0], [2, 4, 7], [9, 7, 4], [5, 4, 2], [0, 4, 7], [12, 11, 9], [7, 5, 2], [0]];
+      const bass = [0, -5, -3, -7, 0, -3, -5, 0];
+      let t = 0.05;
+      tune.forEach((bar, k) => {
+        const beat = 0.34 + Math.max(0, k - 4) * 0.055;
+        tine(semis(523, bass[k]), t, 0.3);
+        bar.forEach((s, j) => tine(semis(1047, s), t + j * beat, 0.42));
+        if (k === tune.length - 1) { tine(semis(1047, 12), t + 0.02, 0.22); tine(semis(1047, 4), t + 0.04, 0.18); }
+        t += beat * 3;
+      });
+      return reverb(out, 0.32, 1.1, 0.4);
+    },
+  },
   // ---- interface ----
   {
     id: 'ui.tap', bus: 'ui', count: 3, db: -27, poly: 3, gapMs: 30,

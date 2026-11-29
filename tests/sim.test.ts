@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { playDay } from '../src/sim/bot.ts';
 import { Day, type DayDef } from '../src/sim/day.ts';
-import { allDays, dayById } from '../src/sim/days.ts';
+import { allDays, dayById, gentle } from '../src/sim/days.ts';
 import { seedLayout } from '../src/sim/layout.ts';
 
 const calm = (o: Partial<DayDef> = {}): DayDef => ({
@@ -92,5 +92,20 @@ test('the boss Days are playable', () => {
   for (const id of ['1-20', '2-20', '3-20', '4-20', '5-20']) {
     const r = playDay(dayById(id)!, 'careful', 2);
     assert.ok(r.stars >= 1, `${id}: ${r.stars} stars, kept ${r.kept}`);
+  }
+});
+
+test('gentle mode: fewer bumps, never easier to fail', () => {
+  let fewer = 0;
+  for (const d of allDays().filter((x) => x.stage !== 'wish')) {
+    const g = gentle(d);
+    assert.ok(g.events.length <= d.events.length, d.id);
+    if (g.events.length < d.events.length || g.events.some((e, i) => (e.power ?? 1) < (d.events[i]?.power ?? 1))) fewer++;
+    for (const e of g.events) assert.ok(d.events.some((o) => o.t === e.t && o.kind === e.kind), d.id);
+  }
+  assert.ok(fewer > 60, `only ${fewer} Days got gentler`);
+  for (const id of ['1-20', '3-14', '5-20']) {
+    const d = dayById(id)!;
+    assert.ok(playDay(gentle(d), 'novice', 3).kept >= playDay(d, 'novice', 3).kept - 0.05, id);
   }
 });

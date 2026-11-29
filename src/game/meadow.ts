@@ -8,6 +8,10 @@ import * as THREE from 'three';
 import { EYES, MOUTH, STAGE, createDandelions, type DandelionField } from '../assets/art/puff.ts';
 import { SHAPE, createVfx, type Vfx } from '../assets/art/vfx.ts';
 import { makeActor, type Actor } from '../assets/art/actors.ts';
+import { GLASSES, buildGlasses, buildHat } from '../assets/art/wardrobe.ts';
+import { Builder, M, PAT, paintMaterial } from '../assets/art/kit.ts';
+import { GLSL_HEAD_FS, GLSL_HEAD_VS } from '../assets/art/lighting.ts';
+import type { Look } from '../assets/art/look.ts';
 import type { AudioEngine, Haptics } from './audio.ts';
 import type { Save } from './save.ts';
 import type { Stage } from './stage.ts';
@@ -25,6 +29,85 @@ export function stageOf(bornMs: number, now: number): number {
 }
 
 interface Bounce { i: number; t: number }
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** a heart kite with a tail of bows and its string (a unit-long rod scaled to length) */
+function buildKite(look: Look): { g: THREE.Mesh; bows: THREE.Mesh[]; line: THREE.Mesh } {
+  const heart = new THREE.Shape();
+  for (let k = 0; k <= 40; k++) {
+    const t = (k / 40) * Math.PI * 2;
+    const x = Math.pow(Math.sin(t), 3) * 0.55, y = ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16) * 0.55 + 0.08;
+    if (k === 0) heart.moveTo(x, y); else heart.lineTo(x, y);
+  }
+  const b = new Builder();
+  b.add(new THREE.ExtrudeGeometry(heart, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 1 }), { color: 0xff8fc0, color2: 0xffffff, pat: PAT.cloth, p1: 2, glow: 0.12 }, M.at(0, 0, -0.015));
+  b.add(new THREE.CylinderGeometry(0.012, 0.012, 0.95, 5), { color: 0xc8a070, pat: PAT.wood }, M.at(0, -0.05, -0.04));
+  b.add(new THREE.CylinderGeometry(0.012, 0.012, 1.0, 5), { color: 0xc8a070, pat: PAT.wood }, M.at(0, 0.12, -0.04, 0, 0, Math.PI / 2));
+  const g = new THREE.Mesh(b.geometry(), paintMaterial(look));
+  g.frustumCulled = false;
+  const bows: THREE.Mesh[] = [];
+  for (let k = 0; k < 6; k++) {
+    const bb = new Builder();
+    for (const s of [-1, 1]) bb.add(new THREE.ConeGeometry(0.06, 0.12, 8), { color: [0xffd84a, 0x7ec4ff, 0xb79cf2][k % 3], pat: PAT.cloth }, M.at(s * 0.06, 0, 0, 0, 0, s * Math.PI / 2));
+    const m = new THREE.Mesh(bb.geometry(), paintMaterial(look));
+    m.frustumCulled = false;
+    bows.push(m);
+  }
+  const line = new THREE.Mesh(new Builder().add(new THREE.CylinderGeometry(0.008, 0.008, 1, 4), { color: 0xfffaf0 }).geometry(), paintMaterial(look));
+  line.frustumCulled = false;
+  return { g, bows, line };
+}
+
+/** a little music box on a stone: its lid opens, the crank turns */
+function buildMusicBox(look: Look): { g: THREE.Group; lid: THREE.Mesh; crank: THREE.Mesh } {
+  const g = new THREE.Group();
+  const b = new Builder();
+  b.add(new THREE.CylinderGeometry(0.34, 0.4, 0.3, 12), { color: 0xb8b0a4, pat: PAT.stone }, M.at(0, 0.15, 0));
+  b.add(new THREE.BoxGeometry(0.46, 0.24, 0.32), { color: 0xffa8c4, color2: 0xfff2e0, pat: PAT.paint }, M.at(0, 0.42, 0));
+  b.add(new THREE.BoxGeometry(0.48, 0.03, 0.34), { color: 0xffd23a, pat: PAT.metal, gloss: 0.8 }, M.at(0, 0.31, 0));
+  b.add(new THREE.BoxGeometry(0.4, 0.02, 0.26), { color: 0xd8c070, pat: PAT.metal, gloss: 0.8 }, M.at(0, 0.545, 0));
+  // the tiny dancer inside: a dandelion seed on a pin
+  b.add(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 4), { color: 0xffffff }, M.at(0, 0.61, 0));
+  b.add(new THREE.SphereGeometry(0.035, 8, 6), { color: 0xfff8e8, glow: 0.4 }, M.at(0, 0.68, 0));
+  const body = new THREE.Mesh(b.geometry(), paintMaterial(look));
+  body.frustumCulled = false;
+  const lb = new Builder();
+  lb.add(new THREE.BoxGeometry(0.48, 0.05, 0.34), { color: 0xffa8c4, color2: 0xfff2e0, pat: PAT.paint }, M.at(0, 0.025, 0.17));
+  lb.add(new THREE.SphereGeometry(0.04, 8, 6), { color: 0xffd23a, pat: PAT.metal, gloss: 0.8 }, M.at(0, 0.06, 0.17));
+  const lid = new THREE.Mesh(lb.geometry(), paintMaterial(look));
+  lid.position.set(0, 0.54, -0.17);
+  lid.frustumCulled = false;
+  const cb = new Builder();
+  cb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 5), { color: 0xffd23a, pat: PAT.metal }, M.at(0.04, 0, 0, 0, 0, Math.PI / 2));
+  cb.add(new THREE.BoxGeometry(0.02, 0.1, 0.02), { color: 0xffd23a, pat: PAT.metal }, M.at(0.08, 0.04, 0));
+  cb.add(new THREE.SphereGeometry(0.025, 8, 6), { color: 0xfff2e0 }, M.at(0.1, 0.09, 0));
+  const crank = new THREE.Mesh(cb.geometry(), paintMaterial(look));
+  crank.position.set(0.23, 0.42, 0);
+  crank.frustumCulled = false;
+  g.add(body, lid, crank);
+  return { g, lid, crank };
+}
+
+const RAINBOW_VS = /* glsl */ `${GLSL_HEAD_VS}
+in vec3 position;
+out vec2 vP;
+void main(){ vP = position.xy; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`;
+const RAINBOW_FS = /* glsl */ `${GLSL_HEAD_FS}
+uniform float uA;
+in vec2 vP;
+void main(){
+  float r = (length(vP) - 6.6) / 1.4;                      // 0 inner (violet) .. 1 outer (red)
+  vec3 hue = clamp(abs(mod((1.0 - r) * 0.8 * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+  vec3 col = mix(vec3(1.0), hue, 0.75);
+  float a = smoothstep(0.0, 0.15, r) * smoothstep(1.0, 0.85, r) * smoothstep(0.0, 2.5, vP.y) * uA;
+  if (a < 0.003) discard;
+#ifdef DIRECT_OUT
+  fragColor = vec4(col, a);
+#else
+  fragColor = vec4(pow(col, vec3(2.2)) * 1.25, a);
+#endif
+}`;
 
 export class Meadow {
   field: DandelionField;
@@ -48,10 +131,29 @@ export class Meadow {
   private time = 0;
   private flies: { a: Actor; target: number; t: number; x: number; y: number; z: number }[] = [];
   private bubbleT = 0;
+  private kite: { g: THREE.Mesh; bows: THREE.Mesh[]; line: THREE.Mesh } | null = null;
+  private kiteT = 0;
+  private kiteX = 0;
+  private rainbow: THREE.Mesh | null = null;
+  private rainbowT = 0;
+  private box: { g: THREE.Group; lid: THREE.Mesh; crank: THREE.Mesh } | null = null;
+  private boxT = 0;
+  private noteT = 0;
+  private kv = new THREE.Vector3();
+  private kw = new THREE.Vector3();
   onToast: (s: string) => void = () => {};
   /** a long press on a Dandeling: name it (the index into the drawn plants) */
   onName: (i: number) => void = () => {};
   onWishes: (n: number) => void = () => {};
+  /** a Dandeling was dressed (save it) */
+  onDress: () => void = () => {};
+  /** dress-up: the hat or glasses a tap puts on ('' takes both off); null when not dressing */
+  dressWith: string | null = null;
+  private wearCache = new Map<string, THREE.Mesh | null>();
+  private worn: { i: number; m: THREE.Mesh; face: boolean }[] = [];
+  private hq = new THREE.Quaternion();
+  private hy = new THREE.Vector3();
+  private hv = new THREE.Vector3();
 
   constructor(stage: Stage, save: Save, audio: AudioEngine, haptics: Haptics) {
     this.stage = stage;
@@ -65,6 +167,7 @@ export class Meadow {
     this.vfx = createVfx(stage.look);
     stage.scene.add(this.vfx.object3d);
     this.layout();
+    this.dressAll();
     // Puff in the middle, in her pot, proud of them all
     stage.anim.setBase('proud');
     audio.startMusic('music.w3');
@@ -100,6 +203,44 @@ export class Meadow {
 
   count(): number {
     return this.n;
+  }
+
+  private item(id: string): THREE.Mesh | null {
+    if (!this.wearCache.has(id)) this.wearCache.set(id, buildHat(this.stage.look, id) ?? buildGlasses(this.stage.look, id));
+    return this.wearCache.get(id) ?? null;
+  }
+  /** what the drawn Dandelings wear, rebuilt when it changes (never per frame) */
+  private dressAll(): void {
+    for (const w of this.worn) this.stage.scene.remove(w.m);
+    this.worn.length = 0;
+    this.plants().forEach((p, i) => {
+      for (const [id, face] of [[p.hat, false], [p.face, true]] as [string | undefined, boolean][]) {
+        const src = id ? this.item(id) : null;
+        if (!src) continue;
+        const m = new THREE.Mesh(src.geometry, src.material);
+        m.frustumCulled = false;
+        this.stage.scene.add(m);
+        this.worn.push({ i, m, face });
+      }
+    });
+  }
+  private dress(i: number): void {
+    const p = this.plants()[i];
+    const id = this.dressWith;
+    if (!p || id === null) return;
+    if (!id) { delete p.hat; delete p.face; }
+    else if (GLASSES.some((g) => g.id === id)) { if (p.face === id) delete p.face; else p.face = id; }
+    else if (p.hat === id) delete p.hat;
+    else p.hat = id;
+    this.dressAll();
+    this.onDress();
+  }
+
+  /** how many Dandelings are puffs right now (they can fly) */
+  puffs(): number {
+    let k = 0;
+    for (let i = 0; i < this.n; i++) if (this.field.dandy(i).stage === STAGE.puff) k++;
+    return k;
   }
 
   // ---- the toys ----
@@ -150,6 +291,56 @@ export class Meadow {
     this.bubbleT = 5;
     this.audio.play('sfx.bubbles');
     for (let k = 0; k < 4; k++) this.vfx.emit('bubbles', this.v3.set(this.panX - 3 + k * 2, 0.8, -2 - k * 2), { vx: 0.4 });
+  }
+
+  /** a heart kite rises over the hill on a string from Puff's leaf; everyone watches it */
+  kiteFly(): void {
+    if (this.kiteT > 0) return;
+    if (!this.kite) {
+      this.kite = buildKite(this.stage.look);
+      this.stage.scene.add(this.kite.g, this.kite.line, ...this.kite.bows);
+    }
+    this.kiteT = 16;
+    this.audio.play('sfx.whoosh.small');
+    this.audio.play('sfx.flutter', { delay: 0.5 });
+    this.audio.play('vox.yay', { delay: 0.8 });
+    this.stage.anim.play('happy');
+  }
+  /** a little tune; the meadow sways in three-four time and hums along */
+  musicBox(): void {
+    if (this.boxT > 0) return;
+    if (!this.box) {
+      this.box = buildMusicBox(this.stage.look);
+      this.box.g.position.set(-1.05, 0, 1.0);
+      this.box.g.rotation.y = 0.5;
+      this.stage.scene.add(this.box.g);
+    }
+    this.box.g.visible = true;
+    this.boxT = 10;
+    this.audio.play('sfx.musicbox');
+    this.audio.duck(-14, 0.5, 1.5, 8.5);
+    this.stage.anim.play('sing');
+  }
+  /** after rain: a rainbow over the far hill, as wide as the view */
+  private startRainbow(): void {
+    if (!this.rainbow) {
+      const geo = new THREE.RingGeometry(6.6, 8, 96, 1, 0, Math.PI);
+      const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: RAINBOW_VS, fragmentShader: RAINBOW_FS, uniforms: { uA: { value: 0 } }, defines: { ...this.stage.look.defines }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      this.rainbow = new THREE.Mesh(geo, mat);
+      this.rainbow.frustumCulled = false;
+      this.stage.scene.add(this.rainbow);
+    }
+    // fit it under the top of the view, 29 units away (the camera looks 0.36 rad down)
+    const cam = this.stage.camera;
+    const half = THREE.MathUtils.degToRad(cam.fov / 2);
+    const top = 5.6 + 29.5 * Math.tan(half - 0.36);
+    const halfW = 29.5 * Math.tan(Math.atan(cam.aspect * Math.tan(half)));
+    const s = Math.min(1.1, (halfW * 0.82) / 8);
+    this.rainbow.scale.setScalar(s);
+    this.rainbow.position.set(this.panX * 0.9, top - 8 * s - 2.6, -20);
+    this.rainbowT = 11;
+    this.audio.play('sfx.dusk');
+    this.audio.play('vox.ooh', { delay: 0.7 });
   }
 
   toggleNight(): void {
@@ -208,6 +399,7 @@ export class Meadow {
       if (dist < bd) { bd = dist; best = i; }
     }
     if (best >= 0) {
+      if (this.dressWith !== null) { this.dress(best); this.field.head(best, head); this.vfx.emit('sparkles', head, { scale: 0.6 }); }
       this.bounces.push({ i: best, t: 0 });
       this.field.head(best, head);
       this.vfx.emit('hearts', head.add(this.v3.set(0, 0.3, 0.2)), { scale: 0.6 });
@@ -238,6 +430,7 @@ export class Meadow {
     // rain falls over the hill
     if (this.rainT > 0) {
       this.rainT -= dt;
+      if (this.rainT <= 0 && !this.night) this.startRainbow();
       for (let k = 0; k < Math.floor(80 * dt + Math.random()); k++) this.vfx.put(SHAPE.drop, this.panX + (Math.random() - 0.5) * 12, 6, -2 - Math.random() * 12, 0, -9, 0, 0.7, 0xd8ecff, 1.2, 0.03);
     }
     if (this.night && Math.random() < dt * 4) this.vfx.put(SHAPE.glow, this.panX + (Math.random() - 0.5) * 10, 0.4 + Math.random() * 1.5, -2 - Math.random() * 10, 0, 0.05, 0, 5, 0xd8ff80, 2.2, 0.06);
@@ -260,10 +453,20 @@ export class Meadow {
       d.aSwing = d.bSwing = 0.3;
       d.aCurl = d.bCurl = 0.8;
       d.lookX = Math.sin(time * 0.3 + ph) * 0.5;
+      d.lookY = 0;
       d.open = this.night ? 0.25 : 1;
+      // the music box: a slow waltz, eyes shut, humming
+      if (this.boxT > 0) {
+        const sway = Math.sin(time * 3.08 + ph * 0.15) * 0.14;
+        d.bendX += sway; d.rz += sway * 0.6;
+        d.eyes = EYES.happy; d.mouth = MOUTH.oh; d.mouthOpen = 0.15; d.blush = 0.8;
+      }
+      // the kite and the rainbow: everyone looks up
+      if (this.kiteT > 0) { d.lookX = THREE.MathUtils.clamp((this.kiteX - d.x) * 0.35, -1, 1); d.lookY = 0.9; d.rx = -0.4; }
+      if (this.rainbowT > 0 && this.rainbowT < 10) { d.lookY = 1; d.rx = -0.45; d.eyes = EYES.wide; }
     }
     // butterflies: fly to a Dandeling's head, rest a while, then pick another
-    const hv = new THREE.Vector3();
+    const hv = this.hv;
     for (const f of this.flies) {
       f.t += dt;
       if (f.t < 0) continue;
@@ -297,14 +500,96 @@ export class Meadow {
       d.blush = 0.5 + k * 0.5;
       d.aLift = d.bLift = -0.6 + k * 1.6;
     }
-    this.bounces = this.bounces.filter((b) => b.t < 0.8);
+    for (let k = this.bounces.length - 1; k >= 0; k--) if (this.bounces[k].t >= 0.8) this.bounces.splice(k, 1);
+    this.toys(dt, time, wind);
     this.field.update(time);
+    // hats on top of heads, glasses on faces (after the field placed the heads)
+    for (const w of this.worn) {
+      const d = this.field.dandy(w.i);
+      const r = this.field.head(w.i, this.hv);
+      this.field.headQuat(w.i, this.hq);
+      w.m.quaternion.copy(this.hq);
+      if (w.face) { w.m.position.copy(this.hv); w.m.scale.setScalar(r / 0.33); }
+      else {
+        this.hy.set(0, 1, 0).applyQuaternion(this.hq);
+        w.m.position.copy(this.hv).addScaledVector(this.hy, r * 0.82);
+        w.m.scale.setScalar((r / 0.33) * (d.stage === STAGE.puff ? 0.95 : 0.85));
+      }
+      w.m.visible = !d.hidden && (!w.face || d.stage !== STAGE.sprout);
+    }
     this.vfx.update(time);
+  }
+
+  private toys(dt: number, time: number, wind: number): void {
+    // the kite: figure-eights over the hill, rising in and drifting down at the end
+    const k = this.kite;
+    if (k) {
+      const on = this.kiteT > 0;
+      k.g.visible = k.line.visible = on;
+      for (const b of k.bows) b.visible = on;
+      if (on) {
+        this.kiteT -= dt;
+        const t = 16 - this.kiteT;
+        const up = Math.min(1, t / 2.5) * Math.min(1, Math.max(0, this.kiteT) / 2.5);
+        const x = this.panX * 0.9 + Math.sin(t * 0.55) * 1.6;
+        const y = 1.3 + up * (2.5 + Math.sin(t * 1.1) * 0.5 + wind * 0.6);
+        const z = -1.6 + Math.cos(t * 0.55) * 0.7;
+        this.kiteX = x;
+        const bank = Math.cos(t * 0.55) * 0.4 + Math.sin(time * 3) * 0.06;
+        k.g.position.set(x, y, z);
+        k.g.rotation.set(0.12, 0, bank);
+        k.g.scale.setScalar(0.72);
+        // the tail waves behind it
+        for (let i = 0; i < k.bows.length; i++) {
+          const b = k.bows[i];
+          b.position.set(x + Math.sin(bank) * 0.36 + Math.sin(time * 3.2 + i * 0.9) * 0.04 * (i + 1), y - 0.46 - i * 0.2, z - 0.02);
+          b.scale.setScalar(0.8);
+          b.rotation.set(0, 0, Math.sin(time * 4 + i) * 0.5);
+        }
+        // the string, down to Puff's leaf
+        const r = this.stage.puff.head(0, this.kv);
+        this.kv.x += r * 1.15; this.kv.y -= r * 1.05; this.kv.z += r * 0.5;
+        this.kw.set(x - Math.sin(bank) * 0.36, y - 0.36 * Math.cos(bank), z).sub(this.kv);
+        const len = this.kw.length();
+        k.line.position.copy(this.kv).addScaledVector(this.kw, 0.5);
+        k.line.quaternion.setFromUnitVectors(UP, this.kw.multiplyScalar(1 / Math.max(len, 1e-3)));
+        k.line.scale.set(1, len, 1);
+      }
+    }
+    // the rainbow: fades in, holds, fades out
+    if (this.rainbow) {
+      this.rainbowT = Math.max(0, this.rainbowT - dt);
+      const a = Math.min(1, (11 - this.rainbowT) / 2) * Math.min(1, this.rainbowT / 2.5);
+      (this.rainbow.material as THREE.RawShaderMaterial).uniforms.uA.value = a * 0.72;
+      this.rainbow.visible = this.rainbowT > 0;
+    }
+    // the music box: the lid opens, the crank turns, notes rise
+    const bx = this.box;
+    if (bx) {
+      const on = this.boxT > 0;
+      this.boxT = Math.max(0, this.boxT - dt);
+      const open = on ? Math.min(1, (10 - this.boxT) / 0.5) * Math.min(1, this.boxT / 0.6) : 0;
+      bx.lid.rotation.x = -1.9 * open;
+      if (on) {
+        bx.crank.rotation.x -= dt * 4 * Math.min(1, this.boxT / 3);
+        this.noteT -= dt;
+        if (this.noteT <= 0 && this.boxT > 1) {
+          this.noteT = 0.42;
+          this.kv.set(-1.05, 0.75, 1.0);
+          this.vfx.emit('note', this.kv, { scale: 0.7 });
+        }
+      } else if (bx.g.visible && open === 0) bx.g.visible = false;
+    }
   }
 
   dispose(): void {
     this.stage.fogK = 1;
     for (const f of this.flies) this.stage.scene.remove(f.a.group);
+    for (const w of this.worn) this.stage.scene.remove(w.m);
+    for (const m of this.wearCache.values()) m?.geometry.dispose();
+    if (this.kite) { this.stage.scene.remove(this.kite.g, this.kite.line, ...this.kite.bows); this.kite.g.geometry.dispose(); this.kite.line.geometry.dispose(); for (const b of this.kite.bows) b.geometry.dispose(); }
+    if (this.rainbow) { this.stage.scene.remove(this.rainbow); this.rainbow.geometry.dispose(); (this.rainbow.material as THREE.Material).dispose(); }
+    if (this.box) { this.stage.scene.remove(this.box.g); this.box.g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
     this.stage.scene.remove(this.field.object3d);
     this.field.dispose();
     this.stage.scene.remove(this.vfx.object3d);

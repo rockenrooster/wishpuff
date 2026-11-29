@@ -9,7 +9,7 @@ import { createDandelions, createFlyingSeeds, type DandelionField, type FlyingSe
 import { POT, buildPot, type WorldSet } from '../assets/art/sets.ts';
 import { SETS } from '../assets/art/worlds.ts';
 import { createSky, type Sky } from '../assets/art/sky.ts';
-import { buildHat } from '../assets/art/wardrobe.ts';
+import { buildGlasses, buildHat } from '../assets/art/wardrobe.ts';
 import { PuffAnimator, applyPose } from './puffAnim.ts';
 
 export class Stage {
@@ -32,9 +32,10 @@ export class Stage {
   flash = 0;
   /** haze multiplier (the Meadow looks far down the hill) */
   fogK = 1;
-  /** what she wears: a hat id ('' none) and a pot id */
-  outfit = { hat: '', pot: 'terracotta' };
+  /** what she wears: a hat id ('' none), a pot id and glasses ('' none) */
+  outfit = { hat: '', pot: 'terracotta', face: '' };
   private hat: THREE.Mesh | null = null;
+  private faceM: THREE.Mesh | null = null;
   private hq = new THREE.Quaternion();
   private hp = new THREE.Vector3();
   private hy = new THREE.Vector3();
@@ -106,9 +107,10 @@ export class Stage {
     this.world = 0;
     this.setWorld(w);
     const o = this.outfit;
-    this.outfit = { hat: '', pot: o.pot };
+    this.outfit = { hat: '', pot: o.pot, face: '' };
     this.hat = null;
-    this.setOutfit(o.hat, o.pot);
+    this.faceM = null;
+    this.setOutfit(o.hat, o.pot, o.face);
     this.resize(this.w, this.h, this.pr);
   }
 
@@ -144,13 +146,16 @@ export class Stage {
     }
   }
 
-  /** Dress her: a hat ('' for none) and a pot. */
-  setOutfit(hat: string, pot: string): void {
+  /** Dress her: a hat ('' for none), a pot and glasses ('' for none). */
+  setOutfit(hat: string, pot: string, face = ''): void {
     const potChanged = pot !== this.outfit.pot;
-    this.outfit = { hat, pot };
+    this.outfit = { hat, pot, face };
     if (this.hat) { this.scene.remove(this.hat); this.hat.geometry.dispose(); this.hat = null; }
     const h = buildHat(this.look, hat);
     if (h) { this.hat = h; this.scene.add(h); }
+    if (this.faceM) { this.scene.remove(this.faceM); this.faceM.geometry.dispose(); this.faceM = null; }
+    const g = buildGlasses(this.look, face);
+    if (g) { this.faceM = g; this.scene.add(g); }
     if (potChanged && this.pot) {
       const x = this.pot.position.x;
       this.scene.remove(this.pot);
@@ -182,6 +187,13 @@ export class Stage {
       this.hat.quaternion.copy(this.hq);
       this.hat.scale.setScalar((r / 0.33) * (d.stage === 3 ? 0.95 : 0.85));
       this.hat.visible = !d.hidden;
+    }
+    if (this.faceM) {
+      const r = this.puff.head(0, this.hp);
+      this.puff.headQuat(0, this.faceM.quaternion);
+      this.faceM.position.copy(this.hp);
+      this.faceM.scale.setScalar(r / 0.33);
+      this.faceM.visible = !d.hidden && d.stage !== 0;
     }
     this.flying.commit();
     this.look.render(this.scene, this.camera, time);

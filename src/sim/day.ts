@@ -38,6 +38,8 @@ export interface DayDef {
   boss?: boolean;
   /** compost tea uses */
   feeds?: number;
+  /** gentle mode (Settings): warnings come sooner */
+  gentle?: boolean;
 }
 
 export interface SimEvent { type: string; i?: number; kind?: string; side?: number; x?: number; y?: number; z?: number; v?: number; id?: number; cause?: string }
@@ -744,7 +746,8 @@ export class Day {
   // ---- threats ---------------------------------------------------------------------------------
 
   private warnTime(base: number): number {
-    return this.def.weather === 'fog' || this.threats.some((t) => t.kind === 'fog' && t.phase === 'act') ? base * 0.65 : base;
+    const g = this.def.gentle ? 1.3 : 1;
+    return (this.def.weather === 'fog' || this.threats.some((t) => t.kind === 'fog' && t.phase === 'act') ? base * 0.65 : base) * g;
   }
 
   spawn(e: EventDef): void {

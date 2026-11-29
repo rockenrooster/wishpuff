@@ -27,11 +27,16 @@ function encode(name: string, wav: string, quality: number, channels: number): v
   fs.rmSync(wav);
 }
 
+// a partial bake keeps the other sounds' lines (their numbers come from the files it did not render)
+const MANIFEST = path.join(ROOT, 'src/assets/audio/manifest.ts');
+const prevLines = fs.existsSync(MANIFEST) ? fs.readFileSync(MANIFEST, 'utf8').split(/\r?\n/) : [];
+const prevLine = (id: string) => prevLines.find((l) => l.startsWith(`  { id: '${id}', files:`));
+
 const sounds: string[] = [];
 let files = 0;
 for (const rec of [...SFX, ...VOICES]) {
   const names: string[] = [];
-  let seconds = 0, peak = -99, loud = 0;
+  let seconds = 0, peak = -99, loud = 0, rendered = 0;
   for (let v = 0; v < rec.count; v++) {
     const name = `${rec.id.replace(/\./g, '_')}_${v}`;
     names.push(name + '.ogg');
@@ -45,7 +50,10 @@ for (const rec of [...SFX, ...VOICES]) {
     writeWav(wav, x);
     encode(name, wav, 3, 1);
     files++;
+    rendered++;
   }
+  const kept = rendered ? undefined : prevLine(rec.id);
+  if (kept) { sounds.push(kept); continue; }
   sounds.push(`  { id: '${rec.id}', files: ${JSON.stringify(names)}, bus: '${rec.bus}'${rec.loop ? ', loop: true' : ''}, poly: ${rec.poly ?? (rec.bus === 'vox' ? 1 : 3)}, gapMs: ${rec.gapMs ?? (rec.bus === 'vox' ? 150 : 0)}, seconds: ${Math.round(seconds * 1000) / 1000}, peakDb: ${r1(peak)}, loudDb: ${r1(loud)} },`);
   console.log(rec.id.padEnd(22), `x${rec.count}`, `${seconds.toFixed(2)}s`, `peak ${peak.toFixed(1)}`, `loud ${loud.toFixed(1)}`);
 }

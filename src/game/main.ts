@@ -5,12 +5,14 @@ import * as THREE from 'three';
 import type { Tier } from '../assets/art/lighting.ts';
 import { icon } from '../assets/ui/icons.ts';
 import type { DayDef, TaskDef } from '../sim/day.ts';
-import { DAYS_PER_WORLD, WORLDS, allDays, dailyDay, dayById, stormDay } from '../sim/days.ts';
-import { HATS, POTS } from '../assets/art/wardrobe.ts';
+import { DAYS_PER_WORLD, WORLDS, allDays, dailyDay, dayById, gentle, stormDay } from '../sim/days.ts';
+import { GLASSES, HATS, POTS } from '../assets/art/wardrobe.ts';
 import { AudioEngine, Haptics } from './audio.ts';
 import { Flight, type FlightResult } from './flight.ts';
-import { Meadow } from './meadow.ts';
+import { Meadow, stageOf } from './meadow.ts';
+import { STAGE } from '../assets/art/puff.ts';
 import { framePhoto, loadPhotos, savePhotos } from './photos.ts';
+import { GOALS, newGoals, type GoalCtx } from './goals.ts';
 import { TOOL_INFO } from './hud.ts';
 import { Play, type PlayResult } from './play.ts';
 import { freshSave, loadSave, totalStars, writeSave, type Save } from './save.ts';
@@ -310,6 +312,7 @@ class App {
   setScreen(s: Screen): void {
     this.screen = s;
     document.body.dataset.screen = s;
+    $('tray').style.visibility = '';
   }
 
   showTitle(): void {
@@ -318,7 +321,7 @@ class App {
     this.stage.setWorld(this.save.flags.world ? Number(this.save.flags.world) : 1);
     this.stage.setPuffStage(3);
     this.stage.puff.setLayout(0, this.stage.puff.seedsPer);
-    this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot);
+    this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot, this.save.wearing.face);
     this.stage.anim.setBase('idle');
     this.audio.startMusic('music.title');
     this.audio.setStems({ calm: 1, sparkle: 1, tension: 0, night: 0 });
@@ -473,7 +476,7 @@ class App {
     this.current = d;
     this.setScreen('day');
     if (this.stage.world !== d.world) this.stage.setWorld(d.world);
-    const p = new Play(this.stage, d, this.audio, this.haptics, this.reducedMotion);
+    const p = new Play(this.stage, this.save.settings.gentle && d.id !== 'storm' ? gentle(d) : d, this.audio, this.haptics, this.reducedMotion);
     p.onEnd = (r) => this.endCard(d, r);
     p.onPause = () => this.pauseMenu();
     this.play = p;
@@ -497,6 +500,9 @@ class App {
       const list = loadPhotos(this.store);
       list.unshift(url);
       savePhotos(this.store, list);
+      this.save.stats.photos = (this.save.stats.photos ?? 0) + 1;
+      this.persist();
+      this.checkGoals();
       this.audio.play('ui.star', { semi: 7 });
       this.haptics.pulse(20);
       const f = document.createElement('div');
@@ -557,7 +563,7 @@ class App {
       }
       this.wishCame = came;
       this.persist();
-      if ('hat' in g) this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot);
+      if ('hat' in g) this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot, this.save.wearing.face);
       $('screen').innerHTML = `<div class="blowhint"><div class="arrow">${icon('next', 40)}</div><b>${this.save.settings.mic ? 'Blow into your phone, or swipe up!' : 'Swipe up to blow!'}</b></div>`;
       this.wishArmed = { y0: -1 };
       if (this.save.settings.mic) void this.listenForBlow();
@@ -637,11 +643,40 @@ class App {
       m.plants.push({ id: m.next++, colour, x: (Math.random() - 0.5) * 16, z: -2 - Math.random() * 12, born: Date.now() });
     }
     if (m.plants.length > 400) m.plants.splice(0, m.plants.length - 400);
+    this.save.stats.planted = (this.save.stats.planted ?? 0) + r.planted;
+    if (d.id === 'flight') { this.save.stats.flights = (this.save.stats.flights ?? 0) + 1; this.freeFlightEnd(r); return; }
     const res: PlayResult = { stars, kept: k, needs: 100, tasks: [], wishes: r.planted + r.dew + 25, caught: 0 };
     if (this.flight) { this.flight.dispose(); this.flight = null; }
     $('hud').innerHTML = '';
     this.planted = r.planted;
     this.endCard(d, res);
+  }
+
+  goalCtx(): GoalCtx {
+    const days = allDays();
+    const worldDone = (w: number) => !!this.save.days[`${w}-21`];
+    let seasonPerfect = false;
+    for (let w = 1; w <= 5 && !seasonPerfect; w++) seasonPerfect = days.filter((d) => d.world === w).every((d) => (this.save.days[d.id]?.stars ?? 0) >= 3);
+    return { totalStars: totalStars(this.save), worldDone, seasonPerfect };
+  }
+
+  /** Check the goals; each new one is a toast with its wishes, one after another. */
+  checkGoals(): void {
+    const got = newGoals(this.save, this.goalCtx());
+    if (!got.length) return;
+    this.persist();
+    got.forEach((g, i) => window.setTimeout(() => {
+      this.toast(`Goal: ${g.name}! +${g.wishes} wishes`);
+      this.audio.play('ui.star', { semi: 12 });
+      this.haptics.pulse(15);
+    }, 2200 + i * 2300));
+  }
+
+  /** add the Day's counts to the lifetime stats (the goals read them) */
+  addStats(counts: Record<string, number>, extra: Record<string, number> = {}): void {
+    const st = this.save.stats;
+    for (const k of ['water', 'feed', 'pet', 'tissue', 'window', 'shoo', 'aphidEaten']) if (counts[k]) st[k] = (st[k] ?? 0) + counts[k];
+    for (const [k, v] of Object.entries(extra)) st[k] = (st[k] ?? 0) + v;
   }
 
   toast(text: string): void {
@@ -688,16 +723,21 @@ class App {
     m.onWishes = (n) => { this.save.wishes += n; this.persist(); };
     this.meadow = m;
     const n = m.count();
-    $('hud').innerHTML = `<div class="meadowtop"><button class="wp-btn round small cream hit" data-a="home" aria-label="Home">${icon('home', 22)}</button><div class="wp-pill">${icon('meadow', 20)} <b>${n}</b> Dandelings</div><div class="wp-pill">${icon('wish', 18)} <b id="mwish">${this.save.wishes}</b></div></div>`;
-    $('tray').innerHTML = `<div class="wp-bar tools six">
+    const puffs = m.puffs();
+    $('hud').innerHTML = `<div class="meadowtop"><button class="wp-btn round small cream hit" data-a="home" aria-label="Home">${icon('home', 22)}</button><div class="wp-pill">${icon('meadow', 20)} <b>${n}</b></div><div class="wp-pill">${icon('wish', 18)} <b id="mwish">${this.save.wishes}</b></div></div>
+      ${puffs ? `<button class="wp-btn small sky hit flyfree" data-a="flyfree">${icon('seed', 20)} Free flight</button>` : ''}`;
+    $('tray').innerHTML = `<div class="wp-bar tools many">
       <button class="wp-btn round tool sky hit" data-m="rain" aria-label="Rain">${icon('umbrella', 28)}</button>
       <button class="wp-btn round tool lilac hit" data-m="sing" aria-label="Sing">${icon('song', 28)}</button>
       <button class="wp-btn round tool cream hit" data-m="breeze" aria-label="Breeze">${icon('seed', 28)}</button>
       <button class="wp-btn round tool blossom hit" data-m="fly" aria-label="Butterflies">${icon('heart', 28)}</button>
       <button class="wp-btn round tool sky hit" data-m="bubbles" aria-label="Bubbles">${icon('bubbles', 28)}</button>
       <button class="wp-btn round tool butter hit" data-m="night" aria-label="Day and night">${icon('lantern', 28)}</button>
+      <button class="wp-btn round tool sky hit" data-m="kite" aria-label="Kite">${icon('kite', 28)}</button>
+      <button class="wp-btn round tool lilac hit" data-m="musicbox" aria-label="Music box">${icon('musicbox', 28)}</button>
+      <button class="wp-btn round tool blossom hit" data-m="dress" aria-label="Dress up">${icon('hat', 28)}</button>
     </div>`;
-    this.on($('hud'), { home: () => this.showTitle() });
+    this.on($('hud'), { home: () => this.showTitle(), flyfree: () => this.freeFlight(puffs) });
     this.cameraButton();
     m.onName = (i) => this.nameDandeling(m, i);
     $('tray').querySelectorAll<HTMLElement>('[data-m]').forEach((b) => b.addEventListener('click', () => {
@@ -709,9 +749,72 @@ class App {
       if (k === 'night') m.toggleNight();
       if (k === 'fly') m.butterflies();
       if (k === 'bubbles') m.bubbles();
+      if (k === 'dress') this.dressBar(m);
+      if (k === 'kite') m.kiteFly();
+      if (k === 'musicbox') m.musicBox();
     }));
+    m.onDress = () => { this.persist(); this.checkGoals(); };
+    this.checkGoals();
     if (!n) this.toast('Make a wish to plant your first Dandelings here');
     else this.toast('Tap a Dandeling. Hold one to name it.');
+  }
+
+  /** Dress-up in the Meadow: pick something she owns, then tap Dandelings to put it on (tap again: off). */
+  dressBar(m: Meadow): void {
+    const have = [...HATS, ...GLASSES].filter((it) => this.save.owned.outfit.includes(it.id));
+    if (!have.length) { this.toast("Buy hats and glasses in Dot's Shop first"); this.audio.play('vox.uhoh'); return; }
+    const bar = document.createElement('div');
+    bar.className = 'wp-card dressbar';
+    const pick = (id: string) => {
+      m.dressWith = id;
+      bar.querySelectorAll<HTMLElement>('[data-w]').forEach((b) => b.classList.toggle('on', b.dataset.w === id));
+    };
+    bar.innerHTML = `<div class="tip">${icon('hat', 18)} Pick one, then tap Dandelings</div>
+      <div class="chips">${have.map((it) => `<button class="chip hit" data-w="${it.id}">${esc(it.name)}</button>`).join('')}<button class="chip hit" data-w="">Take off</button></div>
+      <button class="wp-btn small hit" data-a="done">${icon('check', 18)} Done</button>`;
+    $('screen').innerHTML = '';
+    $('screen').appendChild(bar);
+    $('tray').style.visibility = 'hidden';
+    bar.querySelectorAll<HTMLElement>('[data-w]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui.tap'); pick(b.dataset.w!); }));
+    this.on(bar, { done: () => { m.dressWith = null; bar.remove(); $('tray').style.visibility = ''; this.audio.play('ui.tap'); } });
+    pick(have[0].id);
+  }
+
+  /** A free flight: the puffed Dandelings' seeds over a course from any world. */
+  freeFlight(puffs: number): void {
+    const w = 1 + Math.floor(Math.random() * 5);
+    const base = allDays().find((x) => x.world === w && x.stage === 'wish')!;
+    const d: DayDef = { ...base, id: 'flight', name: 'Free Flight' };
+    // their seeds fly: the puffs go back to bud (puffs again in about six hours)
+    const now = Date.now();
+    for (const p of this.meadow?.plants() ?? []) if (stageOf(p.born, now) === STAGE.puff) p.born = now - 18 * 3600e3;
+    this.persist();
+    this.current = d;
+    this.stage.setWorld(6);
+    this.startFlight(d, Math.min(140, 30 + puffs * 6));
+  }
+
+  freeFlightEnd(r: FlightResult): void {
+    if (this.flight) { this.flight.dispose(); this.flight = null; }
+    $('hud').innerHTML = '';
+    const wishes = r.planted + r.dew + 10;
+    this.save.wishes += wishes;
+    this.persist();
+    this.setScreen('end');
+    this.audio.play('sfx.end.2');
+    $('cards').innerHTML = `
+      <div class="scrim"></div>
+      <div class="wp-card card end">
+        <div class="dayn">Free Flight</div>
+        <h2>${r.planted} new Dandelings!</h2>
+        <div class="kept">They landed in the Meadow and are already sprouting. The Dandelings that flew are budding again: puffs in about six hours.</div>
+        <div class="gain">${icon('wish', 22)} +${wishes} wishes</div>
+        <div class="row">
+          <button class="wp-btn big clover hit" data-a="meadow">${icon('meadow', 26)} To the Meadow</button>
+        </div>
+      </div>`;
+    this.on($('cards'), { meadow: () => { $('cards').innerHTML = ''; this.showMeadow(); } });
+    this.checkGoals();
   }
 
   nameDandeling(m: Meadow, i: number): void {
@@ -730,6 +833,7 @@ class App {
         const v = inp.value.trim().slice(0, 16);
         if (v) p.name = v; else delete p.name;
         this.persist();
+        this.checkGoals();
         $('cards').innerHTML = '';
         if (v) { this.toast(`Hello, ${v}!`); this.audio.play('vox.yay', { semi: 4 }); }
       },
@@ -777,6 +881,7 @@ class App {
       this.save.days[d.id] = { stars: Math.max(prev?.stars ?? 0, r.stars), best: Math.max(prev?.best ?? 0, r.kept), plays: (prev?.plays ?? 0) + 1 };
     }
     for (const e of d.events) if (!this.save.diary.includes(e.kind)) this.save.diary.push(e.kind);
+    if (this.play) this.addStats(this.play.day.counts, { flawless: this.play.day.n && this.play.day.kept >= 1 && d.stage === 'puff' ? 1 : 0, dailies: daily ? 1 : 0 });
     if ((d.tools.includes('ladybug') || d.events.some((e) => e.kind === 'ladyfriend')) && !this.save.diary.includes('ladybug')) this.save.diary.push('ladybug');
     this.save.wishes += r.wishes;
     this.save.stats.caught = (this.save.stats.caught ?? 0) + r.caught;
@@ -811,6 +916,7 @@ class App {
       next: () => { $('cards').innerHTML = ''; this.intro(next!); },
     });
     for (let k = 0; k < r.stars; k++) window.setTimeout(() => { this.audio.play('ui.star', { semi: k * 4 }); this.haptics.pulse(15); }, 300 + k * 350);
+    this.checkGoals();
   }
 
   /** today as a number, YYYYMMDD (the Daily Dew's seed) */
@@ -851,14 +957,17 @@ class App {
         </div>
       </div>`;
     this.on($('cards'), { home: () => { $('cards').innerHTML = ''; this.showTitle(); }, again: () => { $('cards').innerHTML = ''; this.startStorm(); } });
+    if (this.play) this.addStats(this.play.day.counts);
+    this.persist();
+    this.checkGoals();
   }
 
   /** Dot's Shop: hats and pots for her, bought with Wishes; she wears them at once. */
-  shopCard(tab: 'hat' | 'pot'): void {
+  shopCard(tab: 'hat' | 'face' | 'pot'): void {
     const owned = this.save.owned;
-    const list = tab === 'hat' ? HATS : POTS;
-    const ownedList = tab === 'hat' ? owned.outfit : owned.pot;
-    const wearing = tab === 'hat' ? this.save.wearing.hat : this.save.wearing.pot;
+    const list = tab === 'hat' ? HATS : tab === 'face' ? GLASSES : POTS;
+    const ownedList = tab === 'pot' ? owned.pot : owned.outfit;
+    const wearing = this.save.wearing[tab];
     const items = list.map((it) => {
       const have = it.price === 0 || ownedList.includes(it.id);
       const on = wearing === it.id;
@@ -870,12 +979,12 @@ class App {
     $('cards').innerHTML = `
       <div class="wp-card card shop">
         <div class="shoptop"><b>${icon('ladybug', 22)} Dot's Shop</b><span class="wp-pill">${icon('wish', 16)} ${this.save.wishes}</span></div>
-        <div class="seg"><button class="hit ${tab === 'hat' ? 'on' : ''}" data-tab="hat">Hats</button><button class="hit ${tab === 'pot' ? 'on' : ''}" data-tab="pot">Pots</button></div>
-        <div class="items">${tab === 'hat' ? `<button class="item hit ${wearing ? '' : 'on'}" data-i=""><span class="nm">No hat</span><span class="pr">${wearing ? 'Wear' : `${icon('check', 14)} Wearing`}</span></button>` : ''}${items}</div>
+        <div class="seg"><button class="hit ${tab === 'hat' ? 'on' : ''}" data-tab="hat">Hats</button><button class="hit ${tab === 'face' ? 'on' : ''}" data-tab="face">Glasses</button><button class="hit ${tab === 'pot' ? 'on' : ''}" data-tab="pot">Pots</button></div>
+        <div class="items">${tab !== 'pot' ? `<button class="item hit ${wearing ? '' : 'on'}" data-i=""><span class="nm">${tab === 'hat' ? 'No hat' : 'No glasses'}</span><span class="pr">${wearing ? 'Wear' : `${icon('check', 14)} Wearing`}</span></button>` : ''}${items}</div>
         <button class="wp-btn hit" data-a="close">${icon('check', 22)} Done</button>
       </div>`;
     const card = $('cards');
-    card.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui.tap'); this.shopCard(b.dataset.tab as 'hat' | 'pot'); }));
+    card.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui.tap'); this.shopCard(b.dataset.tab as 'hat' | 'face' | 'pot'); }));
     card.querySelectorAll<HTMLElement>('[data-i]').forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.i!;
       const it = list.find((x) => x.id === id);
@@ -883,13 +992,14 @@ class App {
         if (this.save.wishes < it.price) { this.audio.play('vox.uhoh'); this.toast('Not enough wishes yet'); return; }
         this.save.wishes -= it.price;
         ownedList.push(id);
+        this.checkGoals();
         this.audio.play('sfx.catch');
         this.audio.play('vox.yay', { delay: 0.2 });
       } else this.audio.play('ui.tap');
-      if (tab === 'hat') this.save.wearing.hat = id;
-      else this.save.wearing.pot = id || 'terracotta';
+      if (tab === 'pot') this.save.wearing.pot = id || 'terracotta';
+      else this.save.wearing[tab] = id;
       this.persist();
-      this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot);
+      this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot, this.save.wearing.face);
       this.stage.anim.play('happy');
       this.shopCard(tab);
     }));
@@ -923,6 +1033,8 @@ class App {
         <h3>Friends · ${FRIENDS.filter((f) => this.save.diary.includes(f.kind)).length}/${FRIENDS.length}</h3>
         <div class="friends">${FRIENDS.map((f) => `<span class="fr ${this.save.diary.includes(f.kind) ? 'got' : ''}">${this.save.diary.includes(f.kind) ? `<b>${esc(f.name)}</b> the ${esc(f.what)}` : '?'}</span>`).join('')}</div>
         <h3>Wishes made</h3><ul class="wl">${wishes}</ul>
+        <h3>Goals · ${GOALS.filter((g) => this.save.goals[g.id]).length}/${GOALS.length}</h3>
+        <ul class="goals">${GOALS.map((g) => `<li class="${this.save.goals[g.id] ? 'ok' : ''}">${icon(this.save.goals[g.id] ? 'check' : 'star', 14)}<span><b>${esc(g.name)}</b> ${esc(g.text)}</span><i>+${g.wishes}</i></li>`).join('')}</ul>
         <h3>Photos · ${loadPhotos(this.store).length}</h3>
         <div class="photos">${loadPhotos(this.store).map((u, i) => `<img class="ph hit" data-p="${i}" src="${u}" alt="">`).join('') || '<span class="small">Tap the camera in a Day or the Meadow.</span>'}</div>
         <h3>Things met · ${this.save.diary.length}</h3>
@@ -964,6 +1076,8 @@ class App {
         <div class="line">${icon('haptics', 20)} Buzz ${tog('haptics', s.haptics)}</div>
         <div class="line">Calm motion ${tog('reducedMotion', !!s.reducedMotion)}</div>
         <div class="line">Blow into the mic for wishes ${tog('mic', s.mic)}</div>
+        <div class="line"><span>Gentle mode <small>fewer surprises, softer wind</small></span> ${tog('gentle', s.gentle)}</div>
+        <div class="line">Left-handed ${tog('leftHanded', s.leftHanded)}</div>
         <div class="line">Graphics <span class="seg">${(['auto', 'low', 'mid', 'high'] as const).map((t) => `<button class="hit ${s.tier === t ? 'on' : ''}" data-tier="${t}">${t === 'auto' ? 'Auto' : t === 'low' ? 'Low' : t === 'mid' ? 'Medium' : 'High'}</button>`).join('')}</span></div>
         <div class="line">Her name <button class="wp-btn small cream hit" data-a="rename">${esc(this.save.name)}</button></div>
         <div class="line">How to play <button class="wp-btn small clover hit" data-a="help">${icon('leaf', 18)} Help</button></div>
@@ -982,7 +1096,7 @@ class App {
       el.addEventListener('change', () => { this.persist(); this.audio.play('ui.tap'); });
     });
     card.querySelectorAll<HTMLElement>('[data-t]').forEach((el) => el.addEventListener('click', () => {
-      const k = el.dataset.t as 'haptics' | 'reducedMotion' | 'mic';
+      const k = el.dataset.t as 'haptics' | 'reducedMotion' | 'mic' | 'gentle' | 'leftHanded';
       (s as unknown as Record<string, boolean>)[k] = !(s as unknown as Record<string, boolean>)[k];
       el.setAttribute('aria-checked', String(!!(s as unknown as Record<string, boolean>)[k]));
       this.applySettings();

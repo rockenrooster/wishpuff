@@ -88,6 +88,8 @@ class App {
   planted = -1;
   /** a photo is taken right after the next frame is drawn */
   snapNow = false;
+  /** what the last wish brought (shown on the flight's score card) */
+  wishCame = '';
   mapWorld = 1;
   time = 0;
   last = performance.now();
@@ -532,10 +534,30 @@ class App {
         <p class="story">...and make a wish with ${esc(this.save.name)}.</p>
         ${list.map((w, i) => `<button class="wp-btn ${['sky', 'blossom', 'clover'][i]} hit wishopt" data-a="w${i}">${icon('wish', 22)} ${esc(w)}</button>`).join('')}
       </div>`;
+    // every wish comes true (PLAN.md section 12): a hat, a pot, more Dandelings or Wishes
+    const GIFTS: Record<number, ({ hat: string } | { pot: string } | { wishes: number } | { plants: number })[]> = {
+      1: [{ wishes: 150 }, { wishes: 150 }, { hat: 'sunhat' }],
+      2: [{ hat: 'antennae' }, { pot: 'bucket' }, { wishes: 250 }],
+      3: [{ hat: 'partyhat' }, { wishes: 250 }, { hat: 'flowercrown' }],
+      4: [{ hat: 'beanie' }, { pot: 'mug' }, { hat: 'tophat' }],
+      5: [{ hat: 'crown' }, { plants: 30 }, { pot: 'golden' }],
+    };
     const choose = (i: number) => {
       $('cards').innerHTML = '';
       this.save.flags[`wish_w${d.world}`] = i;
+      const g = (GIFTS[d.world] ?? GIFTS[1])[i];
+      let came = '';
+      if ('hat' in g) { if (!this.save.owned.outfit.includes(g.hat)) this.save.owned.outfit.push(g.hat); this.save.wearing.hat = g.hat; came = HATS.find((h) => h.id === g.hat)?.name.toLowerCase() ?? 'a hat'; }
+      if ('pot' in g) { if (!this.save.owned.pot.includes(g.pot)) this.save.owned.pot.push(g.pot); came = POTS.find((h) => h.id === g.pot)?.name.toLowerCase() ?? 'a pot'; }
+      if ('wishes' in g) { this.save.wishes += g.wishes; came = `${g.wishes} extra wishes`; }
+      if ('plants' in g) {
+        const m = this.save.meadow;
+        for (let k = 0; k < g.plants; k++) m.plants.push({ id: m.next++, colour: 1 + (k % 11), x: 0, z: 0, born: Date.now() - 6 * 3600000 });
+        came = `${g.plants} Dandelings already blooming in the Meadow`;
+      }
+      this.wishCame = came;
       this.persist();
+      if ('hat' in g) this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot);
       $('screen').innerHTML = `<div class="blowhint"><div class="arrow">${icon('next', 40)}</div><b>Swipe up to blow!</b></div>`;
       this.wishArmed = { y0: -1 };
     };
@@ -733,13 +755,14 @@ class App {
     const nextOpen = !daily && next && (next.world === d.world || next.n === 1);
     this.audio.play(`sfx.end.${r.stars}`);
     this.audio.duck(-6, 0.2, 1.5, 1.5);
-    const fluff = this.planted >= 0 ? `<div class="kept"><b>${this.planted}</b> seeds landed in the faraway meadow</div>` : this.play?.day.n ? `<div class="kept"><b>${Math.round(r.kept * 100)}%</b> of her fluff kept</div>` : '';
+    const fluff = this.planted >= 0 ? `<div class="kept"><b>${this.planted}</b> seeds landed in the faraway meadow</div>${this.wishCame ? `<div class="gain">${icon('wish', 20)} Your wish came true: ${esc(this.wishCame)}!</div>` : ''}` : this.play?.day.n ? `<div class="kept"><b>${Math.round(r.kept * 100)}%</b> of her fluff kept</div>` : '';
     this.planted = -1;
+    this.wishCame = '';
     $('cards').innerHTML = `
       <div class="scrim"></div>
       <div class="wp-card card end">
         <div class="dayn">${daily ? 'Daily Dew' : d.stage === 'wish' ? 'Wish Day' : `Day ${d.n}`} · ${esc(d.name)}</div>
-        <h2>${r.stars === 3 ? 'Perfect day!' : r.stars === 2 ? 'Lovely day!' : r.stars === 1 ? 'Good night, ' + esc(this.save.name) : `${esc(this.save.name)} is a little bald today`}</h2>
+        <h2>${this.planted >= 0 ? (r.stars === 3 ? 'What a flight!' : r.stars === 2 ? 'A lovely flight!' : 'They made it!') : r.stars === 3 ? 'Perfect day!' : r.stars === 2 ? 'Lovely day!' : r.stars === 1 ? 'Good night, ' + esc(this.save.name) : `${esc(this.save.name)} is a little bald today`}</h2>
         <div class="bigstars">${[0, 1, 2].map((k) => `<i class="${k < r.stars ? 'on' : ''}" style="animation-delay:${0.3 + k * 0.35}s">${icon('star', 54)}</i>`).join('')}</div>
         ${fluff}
         ${d.tasks.length ? `<ul class="tasks">${d.tasks.map((t, k) => `<li class="${r.tasks[k] ? 'ok' : ''}">${icon(r.tasks[k] ? 'check' : 'close', 16)} ${esc(taskText(t, this.save.name))}</li>`).join('')}</ul>` : ''}

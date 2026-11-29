@@ -85,6 +85,10 @@ export class Flight {
       this.clouds.push(m);
     }
     stage.anim.setBase('proud');
+    // the flight is out in the open sky: the room or garden stays below, out of the picture
+    if (stage.set) stage.set.group.visible = false;
+    if (stage.pot) stage.pot.visible = false;
+    stage.puff.object3d.visible = false;
     audio.startMusic(`music.w${world}`);
     audio.setStems({ calm: 1, sparkle: 1, tension: 0, night: 0 }, 1);
   }
@@ -290,6 +294,9 @@ export class Flight {
   }
 
   dispose(): void {
+    if (this.stage.set) this.stage.set.group.visible = true;
+    if (this.stage.pot) this.stage.pot.visible = true;
+    this.stage.puff.object3d.visible = true;
     this.stage.scene.remove(this.vfx.object3d);
     this.vfx.dispose();
     this.stage.scene.remove(this.group);

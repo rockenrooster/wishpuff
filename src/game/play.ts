@@ -818,6 +818,11 @@ export class Play {
         this.vfx.put(SHAPE.crumb, x, 4.6, (Math.random() - 0.3) * 2, d.wind.x, -7, 0, 0.8, 0xf4faff, 1.4, 0.07, 9, 3);
       }
     }
+    // sunbeam Days: golden motes dance in the patch of sun on the sill, so you can see where to drag her
+    if (this.def.beam && Math.random() < dt * 14) {
+      const bx = 1.25 - 2.5 * d.clock;
+      this.vfx.put(SHAPE.glow, bx + (Math.random() - 0.5) * 0.9, 0.05 + Math.random() * 0.6, (Math.random() - 0.2) * 0.9, 0.02, 0.35 + Math.random() * 0.3, 0, 2.6, 0xffe08a, 2.4, 0.05 + Math.random() * 0.04);
+    }
     // snow outside (World 5) and the world's specks
     if (this.def.world === 5 && Math.random() < dt * 6) this.vfx.put(SHAPE.flake, (Math.random() - 0.5) * 8, 5, -4 - Math.random() * 4, 0.2, -0.6, 0, 6, 0xffffff, 1.2, 0.06 + Math.random() * 0.05);
     if (this.def.world === 1 && Math.random() < dt * 2) this.vfx.put(SHAPE.glow, (Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 1.5, 0.05, -0.02, 0, 7, 0xfff0c8, 1.6, 0.03);

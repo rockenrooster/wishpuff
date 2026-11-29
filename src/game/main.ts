@@ -164,6 +164,8 @@ class App {
 
   back(exit: () => void): void {
     if (this.screen === 'meadow') { this.showTitle(); return; }
+    // the flight and the wish run to their end (a back press must not quit the app mid-flight)
+    if (this.screen === 'flight' || this.wishArmed) return;
     if ($('cards').innerHTML) {
       if (this.screen === 'day' && this.play?.paused) { this.resume(); return; }
       $('cards').innerHTML = '';

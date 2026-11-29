@@ -2,43 +2,64 @@
 
 Newest first. What exists, as built, and what is next. The plan is `PLAN.md`; its build order is section 20.
 
-## 2026-11-29 (night, first session; the owner asleep, Claude deciding)
+## 2026-11-29 (night, first session; the owner asleep, Claude deciding everything)
+
+**Live:** public repository https://github.com/rockenrooster/wishpuff; every publish (`node tools/publish.mjs`) builds a
+signed release APK (`build-N`, `releases/latest/download/wishpuff.apk`, the in-app updater sees it) and the web app on
+https://rockenrooster.github.io/wishpuff/. Release key made with `tools/release-key.ps1 -Generate` (keys\ and a copy in
+`D:\Stuff\DevFolder\_backups\Wishpuff\keys\`; certificate SHA-256 `d7eb85b5...7aba10`). Builds 1-5 published that night.
 
 **Built:**
 - The plan: `PLAN.md` (game), `ART_AUDIO.md` (look and sound), `TECH.md` (tech, tests, pipeline, milestones).
-- The engine, ported from KITTEN SNACKS: `look.ts` (shadow map, HDR, bloom, tilt-shift, grade), `lighting.ts` with
-  four rigs per world (dawn, noon, dusk, night) blended along the Day's clock and the key light following the sun,
-  `kit.ts` (painted primitives merged into one mesh: wood, terracotta, soil, wallpaper, ceramic, knit, moss...),
-  `vfx.ts` (particles: sparkles, hearts, notes, drops, leaves, wind streaks, bubbles, fireflies, flakes...).
-- **Puff** (`puff.ts`, `puffClips` in `src/game/puffAnim.ts`): a dandelion field drawing any number of dandelions with
-  faces (state in a float texture): face (eyes, brows, blush, freckles, mouths), stem, toothed rosette, two leaf hands
-  under her chin, 76 bloom petals, bracts, a bud with sepals and a gold tuft, a sprout with seed leaves, and up to 170
-  seed parachutes (beak + 20 bristles as camera-facing ribbons, backlit glow) with a face window and a chin gap.
-  Flying seeds are a second instanced mesh. 24 clips (idle, happy, giggle, pet, drink, sunbathe, eat, scared, cover,
-  sneeze, sniffle, hiccup, startle, byebye, bald, yawn, sleep, wake, huddle, sing, proud, wilt, wish, look).
-- **World 1 set** (`sets.ts`): the sunny windowsill: painted sill, sage panelling, wallpaper, the window with two
-  casements that swing open (drafts), lace curtains that billow, books and teacup, a jar of buttons, a ceramic bird, a
-  blurred spring garden outside, the terracotta pot; the sky dome (`sky.ts`: gradient, sun and moon, clouds, stars).
+- The engine, from KITTEN SNACKS: `look.ts` (shadow map, HDR, bloom, tilt-shift, grade), `lighting.ts` with four rigs
+  per world (dawn, noon, dusk, night) blended along the Day's clock, the key light following the sun, `kit.ts` (painted
+  primitives merged into one mesh: wood, terracotta, soil, wallpaper, ceramic, knit, moss, bark, brick, snow...),
+  `vfx.ts` (particles: sparkles, hearts, notes, drops, leaves, wind streaks, bubbles, fireflies, flakes, sparks),
+  `grass.ts` (instanced blades leaning with the wind and gust fronts), `sky.ts` (gradient, sun, moon, clouds, stars,
+  lightning; it follows the camera).
+- **Puff** (`puff.ts`, clips in `src/game/puffAnim.ts`): a dandelion field (state in a float texture) drawing any number
+  of dandelions with faces: eyes (open, happy, sleepy, sad, wide, shut), brows, blush, freckles, seven mouths; stem,
+  toothed rosette, two leaf hands under her chin (turned to the camera), 71 bloom petals, bracts, a bud with sepals and
+  a gold tuft, a sprout with seed leaves, and up to 170 seed parachutes (beak + 20 bristles as camera-facing ribbons,
+  backlit glow) laid out round a face window and a chin gap. Flying seeds are a second instanced mesh. 24 clips.
+- **Five worlds** (`sets.ts`, `worlds.ts`): the sunny windowsill (casements that swing open, lace curtains, sunbeam
+  patch), the cottage garden (picket fence, foxgloves, sunflowers, birdbath, gnome, shed), the windy meadow (long grass,
+  stone wall, picnic, windmill turning, kites), the rainy woods (mossy stone, trunks, log, ferns, toadstools, stream),
+  the frosty greenhouse (bench, stove, glass frames, snowy garden, fairy lights, a door that opens).
 - **The sim** (`src/sim/day.ts`): wind (breeze, gusts, steady wind, swirls, drafts, vacuum, mower, a child's breath),
-  shields (cupped hands with stamina, leaf shield, jar, huddle), 110-160 seeds each with a hold, stress from wind,
-  shakes, touch speed and hits, cascades, flyers you can catch; the four needs with their effects on fragility; 40
-  event kinds; the tools; tasks; stars; wishes.
-- **105 Days** (`src/sim/days.ts`): World 1 written by hand (it teaches), Worlds 2-5 by a seeded composer with every
-  Day's name and story, the teaching Days and the four bosses by hand. **The bot** (`bot.ts`, `tools/daycheck.ts`)
-  plays them all.
-- **The game**: title (her name), naming card, season map (21 stones a world), Day intro card, the Day (HUD: need
-  dials, fluff counter, sun clock, tool tray, edge markers, Dot's tips, toasts), pause, score card (stars, fluff kept,
-  tasks, wishes), settings, save with backup, the in-app updater, full screen on phones, the back button.
-- Critters and props (`actors.ts`): aphid, ant, fly, moth, Dot the ladybug, bee, butterfly, sparrow, Mochi the
-  kitten, a child's hand, ball, mouse, frog, squirrel, snail, caterpillar, acorn, owl eyes; mittens, watering can,
-  leaf shield, umbrella, sun hat, scarf, lantern, tissue, the bee's flower; the glass jar.
-- The Android project (Capacitor 6, id `dev.wishpuff.game`, debug `.dev`) with KITTEN SNACKS' updater; the release
-  and Pages workflows; `tools/publish.mjs`, `tools/release-key.ps1`; app icon and splash from a close-up of Puff.
-- Testing: the PC emulator (AVD Wishpuff_API35) driven over the WebView debugger (`tools/emu.sh`, `tools/cdp.mjs`,
-  `tools/look.sh`).
+  shields (cupped hands with stamina, leaf shield, jar, umbrella, huddle), 110-160 seeds each with a hold, stress from
+  wind, shakes, touch speed and hits, cascades, flyers you can catch; the four needs and their effect on fragility; 40
+  event kinds; 13 tools; tasks; stars; wishes. **105 Days** (`days.ts`): World 1 by hand (it teaches), Worlds 2-5 by a
+  seeded composer (every Day's name and story by hand, teaching Days and four bosses by hand, combos and stronger air
+  late on). **The bot** (`bot.ts`, `tools/daycheck.ts`) plays them all, working on the tasks too.
+- **The game** (`src/game`): title, naming card, season map, Day intro card, the Day (HUD: need dials, fluff counter,
+  sun clock, tool tray, edge markers, Dot's tips, toasts, camera), pause, score card, settings, save with backup, the
+  in-app updater, full screen on phones, the back button. Critters and props (`actors.ts`): aphid, ant, fly, moth, Dot,
+  bee, butterfly, sparrow, Mochi the kitten, a child's hand, ball, mouse, frog, squirrel, snail, caterpillar, acorn, owl
+  eyes; mittens, watering can, leaf shield, umbrella, sun hat, scarf, lantern, tissue, the bee's flower, the glass jar.
+- **The Wish** (each world's Day 21): Make a wish, choose one of three, swipe up to blow: her whole puff bursts into the
+  sky. **The Seed Flight** (`flight.ts`): you are the wind; birds, smoke, rain clouds, webs, branches, kites; dew
+  sparkles, warm rings, stray seeds; every seed that lands becomes a Dandeling (the last 15% always make it).
+- **The Meadow** (`meadow.ts`): every Dandeling grows in real time (sprout 10 min, bud 1 h, bloom 6 h, then puff, and
+  round again); tap one (it giggles), hold one (name it), rain, song (they all sing), breeze (wishes on the wind),
+  day and night with fireflies; drag to look along the hill. 12 colours, rare ones from flights.
+- **Dot's Shop**: 8 hats (sun hat, bow, party hat, flower crown, beanie, bee antennae, top hat, crown) and 6 pots
+  (terracotta, painted, bucket, mug, teacup, golden), bought with Wishes, worn everywhere (`wardrobe.ts`).
+- **Daily Dew** (one seeded Day a date, +100 wishes the first clear), **Storm Watch** (endless, unlocked by World 1's
+  boss; best time kept), **the Album** (seasons, Dandeling colours, friends met, wishes made, photos, things met).
+- **Photos** (`photos.ts`): the camera in Days and the Meadow takes a framed print (her name, the date), kept under
+  its own key (24 at most), viewed and deleted in the Album.
+- **Sound** (`tools/audio`): Puff's formant voice (giggles, eep, ooh, mmm, hum, yawn, achoo, sniffle, hic, sigh, yay,
+  uh-oh, sputter, sing), ~60 effects, 6 pieces (title, five worlds) x 4 stems (calm, sparkle, tension, night) that fade
+  with what happens. Baked offline; nothing was listened to on the PC (silent rule): checked by loudness numbers and
+  spectrograms only.
+- Testing: `npm test` (9 tests: Days, layout, wind/hands, touch, tissue, catching, bot bounds, bosses); the PC
+  emulator AVD Wishpuff_API35 (`tools/emu.sh`, `tools/look.sh`, `tools/cdp.mjs`) for every screen and mode.
 
-**Bot report (2 seeds each):** World 1 careful 87-100% fluff and mostly 3 stars, novice 59-100%. Worlds 2-5 are too
-easy for the careful bot (most 2 stars only because of tasks); a difficulty pass is next.
+**Bot report:** World 1 careful 87-100% fluff, mostly 3 stars; novice 59-100%. Worlds 3-5 Days 10-20: careful
+85-100% (2-3 stars), novice 64-97% (1-3 stars).
 
-**Not done yet (in order):** sounds and music; the sets of Worlds 2-5 (they show the windowsill for now); the Wish Day
-ceremony and the Seed Flight; the Meadow; collections, the shop, daily Day, Storm Watch; the difficulty pass.
+**Not done / next (the owner's playtest decides):** the owner's ears on the sound (voice character, music mix); the
+difficulty after real play; more Meadow toys (pinwheel, bubbles, kite), dressing Dandelings; stickers on photos; the
+microphone blow; reduced-motion and left-handed options are in the save but only partly used; the second 12R install
+(not asked); Google Play is out of scope.

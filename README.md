@@ -20,9 +20,14 @@ make a wish.
   sneeze, a giggle, a raindrop can send seeds floating away, glowing in the light; tap them in the air to catch them
   as wishes. Pet her slowly.
 - **Name her**: she is called Puff until you give her a name.
+- **Wishes and the Seed Flight**: each season ends with a Wish. Choose one, swipe up to blow, and then *be the wind*:
+  carry her seeds up through the sky past birds, webs and rain clouds to a faraway meadow.
+- **The Meadow**: every seed that lands becomes a Dandeling that grows in real time (sprout, bud, bloom, puff). Pet
+  them, name them, make it rain, make them all sing, watch the fireflies at night.
+- **Dot's Shop**: hats and pots for her, bought with Wishes. **Daily Dew**, **Storm Watch**, the **Album** with
+  friends, colours, wishes and **photos** (the camera button).
 
-The full plan (modes still to come: the Seed Flight, the Meadow, collections, the shop, daily Days, Storm Watch) is
-in `docs/PLAN.md`; what exists today is in `docs/PROGRESS.md`.
+The full plan is in `docs/PLAN.md`; what exists today is in `docs/PROGRESS.md`.
 
 ## Where things are
 

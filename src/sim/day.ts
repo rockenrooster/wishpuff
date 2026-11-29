@@ -537,7 +537,7 @@ export class Day {
     const cloud = d.weather === 'cloudy' ? 0.55 : d.weather === 'rain' ? 0.35 : d.weather === 'fog' ? 0.5 : d.weather === 'snow' ? 0.6 : 1;
     let light = day * cloud;
     if (d.beam) {
-      const beamX = -1.25 + 2.5 * this.clock;
+      const beamX = 1.25 - 2.5 * this.clock; // the light patch through the window moves right to left as the sun crosses
       light *= smooth((0.8 - Math.abs(this.potX - beamX)) / 0.45) * 0.9 + 0.1;
     }
     if (this.jar.on) light *= 0.25;

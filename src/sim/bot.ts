@@ -59,7 +59,7 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
     if ((day.food < (careful ? 45 : 25) || (wantFeed && !day.counts.feed && day.t > 8)) && day.feedsLeft > 0 && r() < dt * 2) day.feed();
     if (careful && task('sing') && day.clock > 0.82 && !day.counts.sing && has('song')) day.sing();
     if (def.beam) {
-      const beamX = -1.25 + 2.5 * day.clock;
+      const beamX = 1.25 - 2.5 * day.clock;
       if (Math.abs(day.potX - beamX) > (careful ? 0.25 : 0.6)) day.dragPot(day.potX + Math.sign(beamX - day.potX) * dt * 1.5);
     }
     // calm moments: pet her gently (careful), the novice sometimes strokes too fast

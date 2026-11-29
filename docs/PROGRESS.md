@@ -7,7 +7,7 @@ Newest first. What exists, as built, and what is next. The plan is `PLAN.md`; it
 **Live:** public repository https://github.com/rockenrooster/wishpuff; every publish (`node tools/publish.mjs`) builds a
 signed release APK (`build-N`, `releases/latest/download/wishpuff.apk`, the in-app updater sees it) and the web app on
 https://rockenrooster.github.io/wishpuff/. Release key made with `tools/release-key.ps1 -Generate` (keys\ and a copy in
-`D:\Stuff\DevFolder\_backups\Wishpuff\keys\`; certificate SHA-256 `d7eb85b5...7aba10`). Builds 1-5 published that night.
+`D:\Stuff\DevFolder\_backups\Wishpuff\keys\`; certificate SHA-256 `d7eb85b5...7aba10`). Builds 1-9 published that night.
 
 **Built:**
 - The plan: `PLAN.md` (game), `ART_AUDIO.md` (look and sound), `TECH.md` (tech, tests, pipeline, milestones).
@@ -55,6 +55,15 @@ https://rockenrooster.github.io/wishpuff/. Release key made with `tools/release-
   spectrograms only.
 - Testing: `npm test` (9 tests: Days, layout, wind/hands, touch, tissue, catching, bot bounds, bosses); the PC
   emulator AVD Wishpuff_API35 (`tools/emu.sh`, `tools/look.sh`, `tools/cdp.mjs`) for every screen and mode.
+
+**Later that night (builds 6-9):** the sunbeam moves the right way (golden motes show where it is); the Meadow got its
+own short-grass hill with the Dandelings in a spiral round Puff, butterflies that land on them and bubbles they look
+up at; NEW badges on tools in the intro card; a Help card (Settings) with every tool; compact trays; every wish now
+comes true (a hat, a pot, 30 blooming Dandelings or extra Wishes, shown on the flight's score card); the flight
+happens in the open sky (the room is hidden); the back button cannot quit mid-flight; blow into the microphone for
+wishes (Settings, off by default; RECORD_AUDIO in the manifest, asked by Android the first time; swipe always works).
+**The updater was tested for real:** the signed GitHub build-7 installed on the emulator showed "New version! Tap to
+update" against build-8.
 
 **Bot report:** World 1 careful 87-100% fluff, mostly 3 stars; novice 59-100%. Worlds 3-5 Days 10-20: careful
 85-100% (2-3 stars), novice 64-97% (1-3 stars).

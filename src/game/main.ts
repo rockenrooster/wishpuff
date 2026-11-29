@@ -558,14 +558,45 @@ class App {
       this.wishCame = came;
       this.persist();
       if ('hat' in g) this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot);
-      $('screen').innerHTML = `<div class="blowhint"><div class="arrow">${icon('next', 40)}</div><b>Swipe up to blow!</b></div>`;
+      $('screen').innerHTML = `<div class="blowhint"><div class="arrow">${icon('next', 40)}</div><b>${this.save.settings.mic ? 'Blow into your phone, or swipe up!' : 'Swipe up to blow!'}</b></div>`;
       this.wishArmed = { y0: -1 };
+      if (this.save.settings.mic) void this.listenForBlow();
     };
     this.on($('cards'), { w0: () => choose(0), w1: () => choose(1), w2: () => choose(2) });
   }
 
+  /** The microphone (Settings, off by default): a breath on the mic is a burst of low rumbling noise. */
+  private micStop: (() => void) | null = null;
+  async listenForBlow(): Promise<void> {
+    const ctx = this.audio.ctx;
+    if (!ctx || !navigator.mediaDevices?.getUserMedia) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      if (!this.wishArmed) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const src = ctx.createMediaStreamSource(stream);
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      src.connect(an);
+      const bins = new Uint8Array(an.frequencyBinCount);
+      let loud = 0;
+      const lowBins = Math.max(4, Math.round((600 / (ctx.sampleRate / 2)) * bins.length));
+      const timer = window.setInterval(() => {
+        an.getByteFrequencyData(bins);
+        let e = 0;
+        for (let i = 1; i < lowBins; i++) e += bins[i];
+        e /= lowBins;
+        loud = e > 150 ? loud + 1 : Math.max(0, loud - 1);
+        if (loud >= 5) this.blow();
+      }, 50);
+      this.micStop = () => { window.clearInterval(timer); src.disconnect(); stream.getTracks().forEach((t) => t.stop()); this.micStop = null; };
+    } catch {
+      this.toast('No microphone: swipe up to blow');
+    }
+  }
+
   blow(): void {
     if (!this.wishArmed || !this.play || !this.current) return;
+    this.micStop?.();
     this.wishArmed = null;
     $('screen').innerHTML = '';
     const d = this.current;
@@ -623,6 +654,7 @@ class App {
 
   endPlay(): void {
     this.wishArmed = null;
+    this.micStop?.();
     if (this.play) {
       this.play.dispose();
       this.play = null;
@@ -931,6 +963,7 @@ class App {
         <label>${icon('sound', 20)} Sounds <input type="range" class="wp-slider hit" min="0" max="1" step="0.05" value="${s.sfx}" data-s="sfx"></label>
         <div class="line">${icon('haptics', 20)} Buzz ${tog('haptics', s.haptics)}</div>
         <div class="line">Calm motion ${tog('reducedMotion', !!s.reducedMotion)}</div>
+        <div class="line">Blow into the mic for wishes ${tog('mic', s.mic)}</div>
         <div class="line">Graphics <span class="seg">${(['auto', 'low', 'mid', 'high'] as const).map((t) => `<button class="hit ${s.tier === t ? 'on' : ''}" data-tier="${t}">${t === 'auto' ? 'Auto' : t === 'low' ? 'Low' : t === 'mid' ? 'Medium' : 'High'}</button>`).join('')}</span></div>
         <div class="line">Her name <button class="wp-btn small cream hit" data-a="rename">${esc(this.save.name)}</button></div>
         <div class="line">How to play <button class="wp-btn small clover hit" data-a="help">${icon('leaf', 18)} Help</button></div>
@@ -949,7 +982,7 @@ class App {
       el.addEventListener('change', () => { this.persist(); this.audio.play('ui.tap'); });
     });
     card.querySelectorAll<HTMLElement>('[data-t]').forEach((el) => el.addEventListener('click', () => {
-      const k = el.dataset.t as 'haptics' | 'reducedMotion';
+      const k = el.dataset.t as 'haptics' | 'reducedMotion' | 'mic';
       (s as unknown as Record<string, boolean>)[k] = !(s as unknown as Record<string, boolean>)[k];
       el.setAttribute('aria-checked', String(!!(s as unknown as Record<string, boolean>)[k]));
       this.applySettings();

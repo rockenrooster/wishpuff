@@ -22,7 +22,7 @@ Read `docs/PROGRESS.md` first (what exists and what is next), then `docs/PLAN.md
 | Every Day's tray holds the tools it needs | `node tools/traycheck.ts` |
 | Every sound file checked (clips, clicks, loop seams, NaN; ffmpeg) | `node tools/audio/lint.ts` |
 | Real touches on the emulator (Android's own input: a finger, not JS) | `tools/touch.sh cal`, then `tap X Y`, `hold X Y ms`, `swipe X1 Y1 X2 Y2 ms`, `el "<selector>"`, `at X Y Z` (CSS px) |
-| Every mechanic with real touches (49 checks: tools, gestures, Wish, flight, Meadow, cards) | `node tools/mechcheck.ts [name ...]` |
+| Every mechanic with real touches (69 checks: tools, gestures, Wish, flight, Meadow, cards, Back, buttons) | `node tools/mechcheck.ts [name ...]` |
 | Android debug APK into `apk\wishpuff-debug.apk` (JDK 17, Capacitor 6) | `build-apk.cmd` |
 | The emulator (AVD Wishpuff_API35, port 5610, headless, silent, 4 cores) | `tools/emu.sh start`, `install`, `launch`, `shot <png>`, `js "<expr>"`, `log`, `stop` |
 | Build, install and shoot states on the emulator | `tools/look.sh <name> "<js>" ...` (NOBUILD=1 to skip the build) |

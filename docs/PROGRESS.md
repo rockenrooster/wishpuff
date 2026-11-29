@@ -234,5 +234,20 @@ game's functions or dispatched events from JS, which skipped what a finger meets
 - The novice bot notices a missed threat after 3 s of seeds flying (a person sees them), and the gentle-mode test
   compares averages: 14 tests, all 105 Days x 5 plays in bounds.
 
+**Build 19 (the owner: "And finish the project"): a last round of real-touch checks, now 69 (`tools/mechcheck.ts`):**
+- **A new player's first session** from a cleared save: the title, the name card with Android's keyboard, the map,
+  Day 1 (Dot's tip and pointer, watering by holding over the pot), its score card. Day 1's title says her name
+  ("Hello, Daisy"), as the rest of the game already did. **The Daily Dew opens after her first wish** (it sent a new
+  player into a World 4 Day with tools never taught) and only picks Days from worlds the player has opened; Storm
+  Watch shows locked until Day 20 instead of being hidden; a tap on either says when it opens.
+- **Android's Back on every screen** (10 checks with the real key): a card closes first and the screen under it stays
+  whole (the shop or the Album over the title left it with no buttons), the Meadow's toy box, dress-up bar and shop
+  close before the Meadow does (the tray stayed hidden), a score card goes on to the map (it left a bare screen), the
+  free flight's card to the Meadow, a Day pauses and Back again goes on, the flight and the wish carry on.
+- **Every other button**: pause (Again, Map), the score card's Next, the map's world tabs, Settings (Help, Credits,
+  Start over kept), Storm Watch, a free flight's "To the Meadow", deleting a photo. Long cards keep their closing
+  button pinned at the bottom (Help's "Got it" was off the screen until scrolled).
+- **A small phone** (360 x 640, the emulator's display changed and reset): every screen fits.
+
 **Not done / next (the owner's playtest decides):** the sound is accepted ("Sounds are fine"); next the rest of the playtest;
 the difficulty after real play; installing on a phone (only when asked); Google Play is out of scope.

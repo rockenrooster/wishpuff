@@ -74,6 +74,8 @@ function diaryList(): string[] {
   }
   return diaryKinds;
 }
+/** a Day's name, with hers where it means her ("Hello, Puff" on Day 1) */
+const dayName = (d: DayDef, name: string) => (d.id === '1-01' ? `Hello, ${name}` : d.name);
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 export function taskText(t: TaskDef, name: string): string {
@@ -222,18 +224,48 @@ class App {
     if (this.screen === 'title') this.checkForUpdate();
   }
 
+  /** the furthest world the player has opened */
+  reach(): number {
+    let w = 1;
+    for (let k = 2; k <= 5; k++) if (this.save.days[`${k - 1}-21`]) w = k;
+    return w;
+  }
+
+  /**
+   * Android's Back: a card closes first (the screen under it stays whole), the Meadow's panels close before the Meadow
+   * does, a score card goes on to the map (the Meadow after a free flight), a Day pauses; the flight and the wish run
+   * to their end; on the title it leaves the app.
+   */
   back(exit: () => void): void {
-    if (this.screen === 'meadow') { this.showTitle(); return; }
-    // the flight and the wish run to their end (a back press must not quit the app mid-flight)
     if (this.screen === 'flight' || this.wishArmed) return;
+    if (this.screen === 'end') {
+      $('cards').innerHTML = '';
+      const id = this.current?.id ?? '';
+      if (id === 'flight') this.showMeadow();
+      else if (id.startsWith('daily-') || id === 'storm') this.showTitle();
+      else this.showMap(this.current?.world ?? 0);
+      return;
+    }
     if ($('cards').innerHTML) {
       if (this.screen === 'day' && this.play?.paused) { this.resume(); return; }
       $('cards').innerHTML = '';
-      if (this.screen === 'intro') { this.showMap(); return; }
+      if (this.screen === 'intro') this.showMap();
+      else if (this.screen === 'title') this.showTitle();
+      else if (this.screen === 'meadow') $('tray').style.visibility = '';
+      return;
+    }
+    if (this.screen === 'meadow') {
+      if ($('screen').innerHTML) {
+        $('screen').innerHTML = '';
+        $('tray').style.visibility = '';
+        if (this.meadow) this.meadow.dressWith = null;
+        return;
+      }
+      this.showTitle();
       return;
     }
     if (this.screen === 'day') { this.pauseMenu(); return; }
-    if (this.screen === 'map' || this.screen === 'end') { this.showTitle(); return; }
+    if (this.screen === 'map') { this.showTitle(); return; }
     exit();
   }
 
@@ -410,6 +442,7 @@ class App {
     this.audio.startMusic('music.title');
     this.audio.setStems({ calm: 1, sparkle: 1, tension: 0, night: 0 });
     const stars = totalStars(this.save);
+    const dailyOpen = !!this.save.days['1-21'], stormOpen = !!this.save.days['1-20'];
     $('screen').innerHTML = `
       <div class="title">
         <h1 class="logo"><span>Wish</span><span>puff</span></h1>
@@ -423,8 +456,8 @@ class App {
           <button class="wp-btn blossom hit" data-a="shop">${icon('shop', 24)} Shop</button>
         </div>
         <div class="row">
-          <button class="wp-btn sky small hit" data-a="daily">${icon('drop', 20)} Daily Dew${this.save.daily.day === this.today() && this.save.daily.done ? ` ${icon('check', 16)}` : ''}</button>
-          ${this.save.days['1-20'] ? `<button class="wp-btn lilac small hit" data-a="storm">${icon('seed', 20)} Storm Watch${this.save.storm.best ? ` <span class="ct">${Math.floor(this.save.storm.best / 60)}:${String(this.save.storm.best % 60).padStart(2, '0')}</span>` : ''}</button>` : ''}
+          <button class="wp-btn sky small hit ${dailyOpen ? '' : 'locked'}" data-a="daily">${icon(dailyOpen ? 'drop' : 'lock', 20)} Daily Dew${this.save.daily.day === this.today() && this.save.daily.done ? ` ${icon('check', 16)}` : ''}</button>
+          <button class="wp-btn lilac small hit ${stormOpen ? '' : 'locked'}" data-a="storm">${icon(stormOpen ? 'seed' : 'lock', 20)} Storm Watch${stormOpen && this.save.storm.best ? ` <span class="ct">${Math.floor(this.save.storm.best / 60)}:${String(this.save.storm.best % 60).padStart(2, '0')}</span>` : ''}</button>
           <button class="wp-btn cream small hit" data-a="album">${icon('album', 20)} Album</button>
         </div>
         <div class="row">
@@ -439,8 +472,8 @@ class App {
       settings: () => { this.audio.play('ui.open'); this.settingsCard(); },
       meadow: () => this.showMeadow(),
       shop: () => { this.audio.play('ui.open'); this.shopCard(); },
-      daily: () => this.intro(dailyDay(this.today())),
-      storm: () => this.startStorm(),
+      daily: () => (dailyOpen ? this.intro(dailyDay(this.today(), this.reach())) : this.toast(`The Daily Dew opens after ${this.save.name}'s first wish`)),
+      storm: () => (stormOpen ? this.startStorm() : this.toast('Storm Watch opens after the windowsill\'s big Day 20')),
       album: () => { this.audio.play('ui.open'); this.albumCard(); },
       update: () => this.update(),
       a2hs: () => { this.save.flags.homeHint = true; this.persist(); this.showTitle(); },
@@ -505,7 +538,7 @@ class App {
       return `<button class="stone ${wish ? 'wish' : ''} ${ok ? 'hit' : 'locked'} ${rec ? 'done' : ''}" data-d="${d.id}" ${ok ? '' : 'disabled'}>
         <span class="n">${wish ? icon('wish', 30) : ok ? d.n : icon('lock', 18)}</span>
         <span class="st">${[0, 1, 2].map((i) => `<i class="${i < st ? 'on' : ''}">${icon('star', 13)}</i>`).join('')}</span>
-        <span class="nm">${esc(d.name)}</span></button>`;
+        <span class="nm">${esc(dayName(d, this.save.name))}</span></button>`;
     }).join('');
     const tabs = WORLDS.map((w) => `<button class="tab hit ${w.id === world ? 'on' : ''}" data-w="${w.id}" ${unlockedWorld(w.id) ? '' : 'disabled'}>${unlockedWorld(w.id) ? w.id : icon('lock', 14)}</button>`).join('');
     $('screen').innerHTML = `
@@ -540,7 +573,7 @@ class App {
       <div class="scrim hit" data-a="close"></div>
       <div class="wp-card card intro">
         <div class="dayn">${WORLDS[d.world - 1].name} · ${d.id.startsWith('daily-') ? 'Today' : d.stage === 'wish' ? 'Wish Day' : `Day ${d.n}`}${d.boss ? ' · Big Day!' : ''}</div>
-        <h2>${esc(d.name)}</h2>
+        <h2>${esc(dayName(d, this.save.name))}</h2>
         ${d.twist ? `<div class="twist">${icon('drop', 16)} ${esc(d.twist)}</div>` : ''}
         <p class="story">${esc(d.story.replace(/\bPuff\b/g, this.save.name))}</p>
         ${d.tasks.length ? `<ul class="tasks">${d.tasks.map((t) => `<li>${icon('star', 16)} ${esc(taskText(t, this.save.name))}</li>`).join('')}</ul>` : ''}
@@ -1086,7 +1119,7 @@ class App {
     $('cards').innerHTML = `
       <div class="scrim"></div>
       <div class="wp-card card end">
-        <div class="dayn">${daily ? 'Daily Dew' : d.stage === 'wish' ? 'Wish Day' : `Day ${d.n}`} · ${esc(d.name)}</div>
+        <div class="dayn">${daily ? 'Daily Dew' : d.stage === 'wish' ? 'Wish Day' : `Day ${d.n}`} · ${esc(dayName(d, this.save.name))}</div>
         <h2>${flown ? (r.stars === 3 ? 'What a flight!' : r.stars === 2 ? 'A lovely flight!' : 'They made it!') : r.stars === 3 ? 'Perfect day!' : r.stars === 2 ? 'Lovely day!' : r.stars === 1 ? 'Good night, ' + esc(this.save.name) : `${esc(this.save.name)} is a little bald today`}</h2>
         <div class="bigstars">${[0, 1, 2].map((k) => `<i class="${k < r.stars ? 'on' : ''}" style="animation-delay:${0.3 + k * 0.35}s">${icon('star', 54)}</i>`).join('')}</div>
         ${fluff}

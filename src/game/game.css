@@ -284,3 +284,9 @@ body.left-handed #tray .tools { flex-direction: row-reverse; }
 .blowzone .blowhint { bottom: auto; top: 26%; pointer-events: none; }
 /* the Album's tabs stay at the top while its page scrolls (they scrolled away under the finger) */
 .card.album .tabs { position: sticky; top: -0.6em; z-index: 2; box-shadow: 0 6px 10px -6px rgba(91, 58, 46, 0.25); }
+
+/* a mode not open yet: greyed, with a lock (a tap says when it opens) */
+.wp-btn.locked { filter: grayscale(0.7); opacity: 0.75; }
+/* a long card's closing button stays in reach at its bottom while the card scrolls */
+.card.help > .wp-btn:last-child, .card.album > .wp-btn:last-child { position: sticky; bottom: 0; z-index: 2; align-self: center; }
+.card.help > .wp-btn:last-child, .card.album > .wp-btn:last-child { filter: drop-shadow(0 -4px 10px #fff8ee) drop-shadow(0 0 6px #fff8ee); }

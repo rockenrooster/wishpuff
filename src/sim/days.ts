@@ -380,9 +380,10 @@ export function dailyColour(dateKey: number): number {
   return [9, 8, 10, 9, 10, 8, 9, 11][dateKey % 8];
 }
 
-export function dailyDay(dateKey: number): DayDef {
+/** `reach`: the furthest world the player has opened (the Daily Dew never sends them past it) */
+export function dailyDay(dateKey: number, reach = 5): DayDef {
   const r = rng(dateKey * 2654435761);
-  const w = 2 + Math.floor(r() * 4);
+  const w = 2 + Math.floor(r() * Math.max(1, Math.min(4, reach - 1)));
   const n = 10 + Math.floor(r() * 9);
   const base = compose(w, n, 'Daily Dew', '');
   const tw = TWISTS[dateKey % TWISTS.length];

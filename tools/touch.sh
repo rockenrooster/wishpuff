@@ -36,7 +36,7 @@ case "$cmd" in
     read -r X1 Y1 <<< "$(dev "$1" "$2")"; read -r X2 Y2 <<< "$(dev "$3" "$4")"
     "$ADB" -s $SER shell input swipe "$X1" "$Y1" "$X2" "$Y2" "${5:-300}";;
   el)
-    p=$(js "(function(){ var e = document.querySelector('$1'); if (!e) return 'none'; var r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.top + r.height / 2); })()")
+    p=$(js "(function(){ var e = document.querySelector('$1'); if (!e) return 'none'; e.scrollIntoView({ block: 'nearest' }); var r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.top + r.height / 2); })()")
     [ "$p" = "none" ] && { echo "no element $1"; exit 1; }
     read -r X Y <<< "$p"
     if [ "${2:-}" = "hold" ]; then "$0" hold "$X" "$Y" "${3:-1200}"; else "$0" tap "$X" "$Y"; fi;;

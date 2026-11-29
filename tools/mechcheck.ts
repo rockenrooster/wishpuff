@@ -246,7 +246,8 @@ const TESTS: Record<string, () => void> = {
   },
   // ---- the Meadow ----
   meadow() {
-    js(`(function(){ document.getElementById('cards').innerHTML=''; var m = __game.save.meadow; m.plants.forEach(function(p, i){ if (i % 4 === 0) p.born = Date.now() - 7 * 3600e3; }); __game.showMeadow(); return 1; })()`);
+    // a Meadow to play in (a fresh save has none): 40 Dandelings, a hat to dress them with, every toy
+    js(`(function(){ document.getElementById('cards').innerHTML=''; var s = __game.save, m = s.meadow; while (m.plants.length < 40) m.plants.push({ id: m.next++, colour: m.next % 8, x: 0, z: 0, born: Date.now() - 3 * 3600e3 }); if (s.owned.outfit.indexOf('sunhat') < 0) s.owned.outfit.push('sunhat'); ['kite', 'musicbox', 'chime', 'fireflies', 'sunlamp'].forEach(function(t){ if (s.owned.toy.indexOf(t) < 0) s.owned.toy.push(t); }); m.plants.forEach(function(p, i){ if (i % 4 === 0) p.born = Date.now() - 7 * 3600e3; }); __game.showMeadow(); return 1; })()`);
     wait(2.5);
     const M = (e: string): unknown => js(`(function(){ var m = __game.meadow; return ${e}; })()`);
     // a tap on a Dandeling near the middle: it bounces and giggles
@@ -431,6 +432,94 @@ const TESTS: Record<string, () => void> = {
     const di = untilJs(`!!document.querySelector('.card.intro .twist')`, 2.5);
     if (di) { wait(0.6); touch('el', '.card.intro [data-a="start"]'); }
     check('Daily Dew: its card, then the Day', di && untilJs(`__game.screen === 'day'`, 3));
+  },
+  // ---- Android's Back, on every screen ----
+  back() {
+    const BACK = () => { execFileSync('adb', ['-s', 'emulator-5610', 'shell', 'input', 'keyevent', '4']); wait(0.9); };
+    const titleOk = () => js(`__game.screen === 'title' && !!document.querySelector('[data-a="play"]') && !document.getElementById('cards').innerHTML`) === true;
+    js(`(function(){ document.getElementById('cards').innerHTML=''; __game.showTitle(); __game.albumCard(); return 1; })()`); wait(1);
+    BACK(); check('Back: the Album closes, the title stays whole', titleOk());
+    js(`(function(){ __game.shopCard(); return 1; })()`); wait(1);
+    BACK(); check('Back: the shop closes, the title stays whole', titleOk());
+    js(`(function(){ __game.showMap(1); return 1; })()`); wait(1);
+    BACK(); check('Back: map to the title', titleOk());
+    js(`(function(){ __game.showMap(1); __game.intro(__wp.dayById('1-01')); return 1; })()`); wait(1);
+    BACK(); check('Back: a Day card to the map', js(`__game.screen === 'map' && !document.getElementById('cards').innerHTML`) === true);
+    js(`(function(){ document.getElementById('cards').innerHTML=''; __game.startDay(Object.assign({}, __wp.dayById('1-03'), {events: [], tasks: []})); return 1; })()`); wait(2.5);
+    BACK(); const p1 = D('p.paused') === true;
+    BACK(); check('Back: a Day pauses, Back again goes on', p1 && D('p.paused') === false);
+    js(`(function(){ __game.endCard(__wp.dayById('1-03'), {stars: 2, kept: 0.9, needs: 0.7, tasks: [true], wishes: 20, caught: 0}); return 1; })()`); wait(1);
+    BACK(); check('Back: a score card goes to the map', js(`__game.screen === 'map'`) === true, `screen ${js('__game.screen')}`);
+    js(`(function(){ document.getElementById('cards').innerHTML=''; __game.showMeadow(); return 1; })()`); wait(2.5);
+    js(`(function(){ __game.toyBox(__game.meadow); return 1; })()`); wait(0.6);
+    BACK(); check('Back: the toy box closes, the Meadow stays', js(`__game.screen === 'meadow' && !document.querySelector('.toybox') && getComputedStyle(document.getElementById('tray')).visibility === 'visible'`) === true);
+    js(`(function(){ __game.meadowShop(); return 1; })()`); wait(0.8);
+    BACK(); check("Back: Dot's shop closes, the Meadow and its tray stay", js(`__game.screen === 'meadow' && !document.querySelector('.card.shop') && getComputedStyle(document.getElementById('tray')).visibility === 'visible'`) === true);
+    BACK(); check('Back: the Meadow to the title', titleOk());
+    js(`(function(){ __game.startFlight(__wp.dayById('1-21'), 40); return 1; })()`); wait(1.5);
+    BACK(); check('Back: the flight carries on', js(`__game.screen === 'flight'`) === true);
+    js(`(function(){ __game.showTitle(); return 1; })()`); wait(0.8);
+  },
+  // ---- the buttons not pressed yet ----
+  buttons() {
+    const SAVE = `__game.save.days['1-20'] = __game.save.days['1-20'] || {stars: 1, best: 0.5, plays: 1}; __game.save.days['1-21'] = __game.save.days['1-21'] || {stars: 1, best: 0.5, plays: 1};`;
+    // the free flight's card: To the Meadow
+    js(`(function(){ document.getElementById('cards').innerHTML=''; __game.current = Object.assign({}, __wp.dayById('1-21'), {id: 'flight'}); __game.freeFlightEnd({planted: 12, total: 30, dew: 4}); return 1; })()`);
+    untilJs(`!!document.querySelector('.card [data-a="meadow"]')`, 3); wait(0.6);
+    touch('el', '.card [data-a="meadow"]');
+    check('free flight card: To the Meadow', untilJs(`__game.screen === 'meadow'`, 3));
+    // pause: Again, Map
+    js(`(function(){ document.getElementById('cards').innerHTML=''; __game.startDay(Object.assign({}, __wp.dayById('1-03'), {events: [], tasks: []})); return 1; })()`); wait(3);
+    touch('el', '[data-a="pause"]'); untilJs(`!!document.querySelector('.card.pause')`, 2); wait(0.5);
+    touch('el', '.card.pause [data-a="retry"]');
+    check('pause: Again starts the Day over', untilJs(`__game.screen === 'day' && !!__game.play && __game.play.day.t < 2.5 && !__game.play.paused`, 3));
+    wait(1);
+    touch('el', '[data-a="pause"]'); untilJs(`!!document.querySelector('.card.pause')`, 2); wait(0.5);
+    touch('el', '.card.pause [data-a="map"]');
+    check('pause: Map', untilJs(`__game.screen === 'map'`, 3));
+    // the score card: Next
+    js(`(function(){ document.getElementById('cards').innerHTML=''; __game.save.days['1-03'] = {stars: 2, best: 0.9, plays: 1}; __game.startDay(Object.assign({}, __wp.dayById('1-03'), {events: [], tasks: []})); setTimeout(function(){ __game.endCard(__wp.dayById('1-03'), {stars: 2, kept: 0.9, needs: 0.7, tasks: [true], wishes: 20, caught: 0}); }, 500); return 1; })()`);
+    untilJs(`!!document.querySelector('.card.end [data-a="next"]')`, 4); wait(0.8);
+    touch('el', '.card.end [data-a="next"]');
+    check('score card: Next opens the next Day', untilJs(`!!document.querySelector('.card.intro')`, 3));
+    // the map's world tabs
+    js(`(function(){ document.getElementById('cards').innerHTML=''; ${SAVE} __game.showMap(1); return 1; })()`); wait(1.2);
+    touch('el', '.map [data-w="2"]');
+    check('map: the world tabs', untilJs(`__game.mapWorld === 2`, 3));
+    // settings: help, credits, reset (kept)
+    js(`(function(){ __game.showTitle(); return 1; })()`); wait(1);
+    touch('el', '[data-a="settings"]'); untilJs(`!!document.querySelector('.card.settings')`, 2); wait(0.5);
+    touch('el', '.card.settings [data-a="help"]');
+    const help = untilJs(`!!document.querySelector('.card.help')`, 2.5); wait(0.5);
+    touch('el', '.card.help .wp-btn');
+    check('Settings: Help and back', help && untilJs(`!!document.querySelector('.card.settings')`, 2.5));
+    wait(0.5);
+    touch('el', '.card.settings [data-a="credits"]');
+    const cr = untilJs(`!!document.querySelector('.card.credits')`, 2.5); wait(0.5);
+    touch('el', '.card.credits .wp-btn');
+    check('Settings: Credits and back', cr && untilJs(`!!document.querySelector('.card.settings')`, 2.5));
+    wait(0.5);
+    const days0 = js('Object.keys(__game.save.days).length') as number;
+    touch('el', '.card.settings [data-a="reset"]');
+    const rs = untilJs(`!!document.querySelector('.card.reset')`, 2.5); wait(0.5);
+    touch('el', '.card.reset .row .wp-btn');
+    check('Settings: Start over asks first, Keep everything keeps it', rs && untilJs(`!!document.querySelector('.card.settings')`, 2.5) && js('Object.keys(__game.save.days).length') === days0);
+    wait(0.5);
+    // the Storm Watch button
+    js(`(function(){ document.getElementById('cards').innerHTML=''; ${SAVE} __game.showTitle(); return 1; })()`); wait(1);
+    touch('el', '[data-a="storm"]');
+    check('Storm Watch: the button starts it', untilJs(`__game.screen === 'day' && !!__game.current && __game.current.id === 'storm'`, 3));
+    // a photo: delete (one taken first with the camera)
+    js(`(function(){ document.getElementById('cards').innerHTML=''; __game.startDay(Object.assign({}, __wp.dayById('1-03'), {events: [], tasks: []})); return 1; })()`); wait(2.5);
+    touch('el', '.snapbtn'); wait(1.2);
+    js(`(function(){ document.getElementById('cards').innerHTML=''; __game.showTitle(); __game.albumCard('photos'); return 1; })()`); wait(1);
+    const n0 = js(`JSON.parse(localStorage['wishpuff.photos.v1'] || '[]').length`) as number;
+    if (n0) {
+      touch('el', '.card.album .ph'); untilJs(`!!document.querySelector('.card.photo')`, 2.5); wait(0.5);
+      touch('el', '.card.photo [data-a="del"]');
+      check('a photo: Delete', untilJs(`JSON.parse(localStorage['wishpuff.photos.v1'] || '[]').length === ${n0 - 1}`, 3));
+    } else check('a photo: Delete', false, 'no photo was taken');
+    js(`document.getElementById('cards').innerHTML=''; 1`);
   },
 };
 

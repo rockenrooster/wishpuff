@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { Builder, M, PAT, depthMaterial, lathe, paintMaterial, roundBox } from './kit.ts';
 import { GLSL_HEAD_FS, GLSL_HEAD_VS, GLSL_LIGHT, GLSL_NOISE } from './lighting.ts';
 import type { Look } from './look.ts';
+import { potBody } from './wardrobe.ts';
 
 export interface WorldSet {
   readonly id: number;
@@ -30,12 +31,9 @@ export interface WorldSet {
 export const POT = { height: 0.72, rim: 0.56, soil: 0.66 };
 
 /** A terracotta pot with its soil; `wet` darkens both. */
-export function buildPot(look: Look, wet: { value: number }, kind = 0): THREE.Mesh {
+export function buildPot(look: Look, wet: { value: number }, kind = 'terracotta'): THREE.Mesh {
   const b = new Builder();
-  void kind;
-  const H = POT.height;
-  b.add(lathe([[0.001, 0], [0.38, 0], [0.4, 0.03], [0.47, H - 0.16], [0.5, H - 0.15], [0.56, H - 0.14], [0.58, H - 0.1], [0.58, H - 0.02], [0.55, H], [0.5, H], [0.49, H - 0.06]], 48),
-    { color: 0xd9825a, pat: PAT.terracotta, gloss: 0.15 });
+  potBody(b, kind);
   // the soil: a soft dome inside the rim
   b.add(new THREE.CircleGeometry(0.49, 40).rotateX(-Math.PI / 2), { color: 0x6a4630, pat: PAT.soil, gloss: 0.1 }, M.at(0, POT.soil, 0));
   for (let i = 0; i < 9; i++) {

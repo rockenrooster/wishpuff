@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import type { Tier } from '../assets/art/lighting.ts';
 import { icon } from '../assets/ui/icons.ts';
 import type { DayDef, TaskDef } from '../sim/day.ts';
-import { DAYS_PER_WORLD, WORLDS, allDays, dayById } from '../sim/days.ts';
+import { DAYS_PER_WORLD, WORLDS, allDays, dailyDay, dayById, stormDay } from '../sim/days.ts';
+import { HATS, POTS } from '../assets/art/wardrobe.ts';
 import { AudioEngine, Haptics } from './audio.ts';
 import { Flight, type FlightResult } from './flight.ts';
 import { Meadow } from './meadow.ts';
@@ -302,6 +303,7 @@ class App {
     this.stage.setWorld(this.save.flags.world ? Number(this.save.flags.world) : 1);
     this.stage.setPuffStage(3);
     this.stage.puff.setLayout(0, this.stage.puff.seedsPer);
+    this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot);
     this.stage.anim.setBase('idle');
     this.audio.startMusic('music.title');
     this.audio.setStems({ calm: 1, sparkle: 1, tension: 0, night: 0 });
@@ -315,7 +317,13 @@ class App {
         ${this.homeScreenHint()}
         <button class="wp-btn big hit" data-a="play">${icon('play', 30)} Play</button>
         <div class="row">
-          <button class="wp-btn clover hit" data-a="meadow">${icon('meadow', 26)} Meadow <span class="ct">${this.save.meadow.plants.length}</span></button>
+          <button class="wp-btn clover hit" data-a="meadow">${icon('meadow', 24)} Meadow <span class="ct">${this.save.meadow.plants.length}</span></button>
+          <button class="wp-btn blossom hit" data-a="shop">${icon('shop', 24)} Shop</button>
+        </div>
+        <div class="row">
+          <button class="wp-btn sky small hit" data-a="daily">${icon('drop', 20)} Daily Dew${this.save.daily.day === this.today() && this.save.daily.done ? ` ${icon('check', 16)}` : ''}</button>
+          ${this.save.days['1-20'] ? `<button class="wp-btn lilac small hit" data-a="storm">${icon('seed', 20)} Storm Watch</button>` : ''}
+          <button class="wp-btn cream small hit" data-a="album">${icon('album', 20)} Album</button>
         </div>
         <div class="row">
           <button class="wp-btn round cream hit" data-a="settings" aria-label="Settings">${icon('settings', 26)}</button>
@@ -328,6 +336,10 @@ class App {
       play: () => (this.save.name && this.save.flags.named ? this.showMap() : this.nameCard(() => this.showMap())),
       settings: () => this.settingsCard(),
       meadow: () => this.showMeadow(),
+      shop: () => this.shopCard('hat'),
+      daily: () => this.intro(dailyDay(this.today())),
+      storm: () => this.startStorm(),
+      album: () => this.albumCard(),
       update: () => this.update(),
       a2hs: () => { this.save.flags.homeHint = true; this.persist(); this.showTitle(); },
     });
@@ -422,7 +434,7 @@ class App {
     $('cards').innerHTML = `
       <div class="scrim hit" data-a="close"></div>
       <div class="wp-card card intro">
-        <div class="dayn">${WORLDS[d.world - 1].name} · ${d.stage === 'wish' ? 'Wish Day' : `Day ${d.n}`}${d.boss ? ' · Big Day!' : ''}</div>
+        <div class="dayn">${WORLDS[d.world - 1].name} · ${d.id.startsWith('daily-') ? 'Today' : d.stage === 'wish' ? 'Wish Day' : `Day ${d.n}`}${d.boss ? ' · Big Day!' : ''}</div>
         <h2>${esc(d.name)}</h2>
         <p class="story">${esc(d.story.replace(/\bPuff\b/g, this.save.name))}</p>
         ${d.tasks.length ? `<ul class="tasks">${d.tasks.map((t) => `<li>${icon('star', 16)} ${esc(taskText(t, this.save.name))}</li>`).join('')}</ul>` : ''}
@@ -433,7 +445,7 @@ class App {
           <button class="wp-btn big hit" data-a="start">${icon('play', 28)} Start</button>
         </div>
       </div>`;
-    this.on($('cards'), { close: () => { $('cards').innerHTML = ''; this.showMap(d.world); }, start: () => this.startDay(d) });
+    this.on($('cards'), { close: () => { $('cards').innerHTML = ''; if (d.n) this.showMap(d.world); else this.showTitle(); }, start: () => this.startDay(d) });
   }
 
   startDay(d: DayDef): void {
@@ -625,16 +637,24 @@ class App {
 
   endCard(d: DayDef, r: PlayResult): void {
     this.setScreen('end');
-    const prev = this.save.days[d.id];
-    const rec = { stars: Math.max(prev?.stars ?? 0, r.stars), best: Math.max(prev?.best ?? 0, r.kept), plays: (prev?.plays ?? 0) + 1 };
-    this.save.days[d.id] = rec;
+    if (d.id === 'storm') { this.stormEnd(r); return; }
+    const daily = d.id.startsWith('daily-');
+    if (daily) {
+      const first = !(this.save.daily.day === this.today() && this.save.daily.done);
+      this.save.daily = { day: this.today(), done: true };
+      if (first) r.wishes += 100;
+    } else {
+      const prev = this.save.days[d.id];
+      this.save.days[d.id] = { stars: Math.max(prev?.stars ?? 0, r.stars), best: Math.max(prev?.best ?? 0, r.kept), plays: (prev?.plays ?? 0) + 1 };
+    }
+    for (const e of d.events) if (!this.save.diary.includes(e.kind)) this.save.diary.push(e.kind);
     this.save.wishes += r.wishes;
     this.save.stats.caught = (this.save.stats.caught ?? 0) + r.caught;
     this.persist();
     const all = allDays();
     const i = all.findIndex((x) => x.id === d.id);
     const next = all[i + 1];
-    const nextOpen = next && (next.world === d.world || next.n === 1);
+    const nextOpen = !daily && next && (next.world === d.world || next.n === 1);
     this.audio.play(`sfx.end.${r.stars}`);
     this.audio.duck(-6, 0.2, 1.5, 1.5);
     const fluff = this.planted >= 0 ? `<div class="kept"><b>${this.planted}</b> seeds landed in the faraway meadow</div>` : this.play?.day.n ? `<div class="kept"><b>${Math.round(r.kept * 100)}%</b> of her fluff kept</div>` : '';
@@ -642,7 +662,7 @@ class App {
     $('cards').innerHTML = `
       <div class="scrim"></div>
       <div class="wp-card card end">
-        <div class="dayn">${d.stage === 'wish' ? 'Wish Day' : `Day ${d.n}`} · ${esc(d.name)}</div>
+        <div class="dayn">${daily ? 'Daily Dew' : d.stage === 'wish' ? 'Wish Day' : `Day ${d.n}`} · ${esc(d.name)}</div>
         <h2>${r.stars === 3 ? 'Perfect day!' : r.stars === 2 ? 'Lovely day!' : r.stars === 1 ? 'Good night, ' + esc(this.save.name) : `${esc(this.save.name)} is a little bald today`}</h2>
         <div class="bigstars">${[0, 1, 2].map((k) => `<i class="${k < r.stars ? 'on' : ''}" style="animation-delay:${0.3 + k * 0.35}s">${icon('star', 54)}</i>`).join('')}</div>
         ${fluff}
@@ -655,11 +675,126 @@ class App {
         </div>
       </div>`;
     this.on($('cards'), {
-      map: () => { $('cards').innerHTML = ''; this.showMap(d.world); },
+      map: () => { $('cards').innerHTML = ''; if (daily) this.showTitle(); else this.showMap(d.world); },
       retry: () => this.startDay(d),
       next: () => { $('cards').innerHTML = ''; this.intro(next!); },
     });
     for (let k = 0; k < r.stars; k++) window.setTimeout(() => { this.audio.play('ui.star', { semi: k * 4 }); this.haptics.pulse(15); }, 300 + k * 350);
+  }
+
+  /** today as a number, YYYYMMDD (the Daily Dew's seed) */
+  today(): number {
+    const t = new Date();
+    return t.getFullYear() * 10000 + (t.getMonth() + 1) * 100 + t.getDate();
+  }
+
+  startStorm(): void {
+    const w = 2 + Math.floor(Math.random() * 4);
+    const d = stormDay(w);
+    this.startDay(d);
+    if (this.play) {
+      this.play.endless = { world: w, seed: Math.floor(Math.random() * 1e6) };
+      this.play.hud.say('Storm Watch! How long can you keep her fluff on?', 4000);
+    }
+  }
+
+  stormEnd(r: PlayResult): void {
+    const secs = Math.round(this.play?.day.t ?? 0);
+    const best = this.save.storm.best;
+    if (secs > best) this.save.storm.best = secs;
+    this.save.wishes += Math.round(secs / 2);
+    this.persist();
+    void r;
+    this.audio.play(secs > best ? 'sfx.end.3' : 'sfx.end.1');
+    $('cards').innerHTML = `
+      <div class="scrim"></div>
+      <div class="wp-card card end">
+        <div class="dayn">Storm Watch</div>
+        <h2>${secs > best ? 'A new best!' : 'What a storm!'}</h2>
+        <div class="kept"><b>${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</b> before she was a little bald</div>
+        <div class="best">Best ${Math.floor(this.save.storm.best / 60)}:${String(this.save.storm.best % 60).padStart(2, '0')}</div>
+        <div class="gain">${icon('wish', 22)} +${Math.round(secs / 2)} wishes</div>
+        <div class="row">
+          <button class="wp-btn cream hit" data-a="home">${icon('home', 24)}</button>
+          <button class="wp-btn big hit" data-a="again">${icon('retry', 26)} Again</button>
+        </div>
+      </div>`;
+    this.on($('cards'), { home: () => { $('cards').innerHTML = ''; this.showTitle(); }, again: () => { $('cards').innerHTML = ''; this.startStorm(); } });
+  }
+
+  /** Dot's Shop: hats and pots for her, bought with Wishes; she wears them at once. */
+  shopCard(tab: 'hat' | 'pot'): void {
+    const owned = this.save.owned;
+    const list = tab === 'hat' ? HATS : POTS;
+    const ownedList = tab === 'hat' ? owned.outfit : owned.pot;
+    const wearing = tab === 'hat' ? this.save.wearing.hat : this.save.wearing.pot;
+    const items = list.map((it) => {
+      const have = it.price === 0 || ownedList.includes(it.id);
+      const on = wearing === it.id;
+      const can = this.save.wishes >= it.price;
+      return `<button class="item hit ${on ? 'on' : ''} ${have ? 'have' : can ? '' : 'poor'}" data-i="${it.id}">
+        <span class="nm">${esc(it.name)}</span>
+        <span class="pr">${on ? `${icon('check', 14)} Wearing` : have ? 'Wear' : `${icon('wish', 14)} ${it.price}`}</span></button>`;
+    }).join('');
+    $('cards').innerHTML = `
+      <div class="wp-card card shop">
+        <div class="shoptop"><b>${icon('ladybug', 22)} Dot's Shop</b><span class="wp-pill">${icon('wish', 16)} ${this.save.wishes}</span></div>
+        <div class="seg"><button class="hit ${tab === 'hat' ? 'on' : ''}" data-tab="hat">Hats</button><button class="hit ${tab === 'pot' ? 'on' : ''}" data-tab="pot">Pots</button></div>
+        <div class="items">${tab === 'hat' ? `<button class="item hit ${wearing ? '' : 'on'}" data-i=""><span class="nm">No hat</span><span class="pr">${wearing ? 'Wear' : `${icon('check', 14)} Wearing`}</span></button>` : ''}${items}</div>
+        <button class="wp-btn hit" data-a="close">${icon('check', 22)} Done</button>
+      </div>`;
+    const card = $('cards');
+    card.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui.tap'); this.shopCard(b.dataset.tab as 'hat' | 'pot'); }));
+    card.querySelectorAll<HTMLElement>('[data-i]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.i!;
+      const it = list.find((x) => x.id === id);
+      if (it && it.price > 0 && !ownedList.includes(id)) {
+        if (this.save.wishes < it.price) { this.audio.play('vox.uhoh'); this.toast('Not enough wishes yet'); return; }
+        this.save.wishes -= it.price;
+        ownedList.push(id);
+        this.audio.play('sfx.catch');
+        this.audio.play('vox.yay', { delay: 0.2 });
+      } else this.audio.play('ui.tap');
+      if (tab === 'hat') this.save.wearing.hat = id;
+      else this.save.wearing.pot = id || 'terracotta';
+      this.persist();
+      this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot);
+      this.stage.anim.play('happy');
+      this.shopCard(tab);
+    }));
+    this.on(card, { close: () => { card.innerHTML = ''; this.showTitle(); } });
+    $('screen').innerHTML = '';
+  }
+
+  /** The Album: seasons, Dandelings, wishes made, the weather diary. */
+  albumCard(): void {
+    const per = WORLDS.map((w) => {
+      const st = allDays().filter((d) => d.world === w.id).reduce((n, d) => n + (this.save.days[d.id]?.stars ?? 0), 0);
+      return `<div class="season"><span>${esc(w.name)}</span><div class="bar"><i style="width:${Math.round((st / 63) * 100)}%"></i></div><b>${st}/63</b></div>`;
+    }).join('');
+    const plants = this.save.meadow.plants;
+    const colours = new Set(plants.map((p) => p.colour));
+    const names = ['Classic gold', 'Cream', 'Strawberry', 'Lavender', 'Sky blue', 'Mint', 'Peach', 'Coral', 'Silver', 'Moonglow', 'Rainbow', 'Golden'];
+    const swatch = ['#ffd23a', '#fff0b8', '#ff8fb8', '#c4a8ff', '#8cc8ff', '#9ef0c4', '#ffc49a', '#ff8a7a', '#e4e8f0', '#d8f4ff', 'conic-gradient(#ff7fb0,#ffd84a,#7fd07a,#7ec4ff,#b79cf2,#ff7fb0)', '#ffc820'];
+    const WISHES: Record<number, string[]> = {
+      1: ['A friend to play with', 'Sunshine every morning', 'A little hat for my head'], 2: ['A garden full of bees', 'Rain that only waters', 'Seeds that fly far'],
+      3: ['To touch a cloud', 'A kite of my own', 'Wind that is always kind'], 4: ['Lanterns in every tree', 'A puddle to splash in', 'A song for the owl'],
+      5: ['Spring, at last', 'A meadow full of Dandelings', 'To stay together forever'],
+    };
+    const wishes = [1, 2, 3, 4, 5].filter((w) => this.save.flags[`wish_w${w}`] !== undefined).map((w) => `<li>${icon('wish', 14)} ${esc(WISHES[w][Number(this.save.flags[`wish_w${w}`])])}</li>`).join('') || '<li>No wishes made yet</li>';
+    $('cards').innerHTML = `
+      <div class="scrim hit" data-a="close"></div>
+      <div class="wp-card card album">
+        <h2>${esc(this.save.name)}'s Album</h2>
+        <h3>Seasons</h3>${per}
+        <h3>Dandelings · ${plants.length}</h3>
+        <div class="swatches">${names.map((n, i) => `<span class="sw ${colours.has(i) ? 'got' : ''}" title="${n}" style="background:${colours.has(i) ? swatch[i] : '#eadfcd'}"></span>`).join('')}</div>
+        <h3>Wishes made</h3><ul class="wl">${wishes}</ul>
+        <h3>Weather diary · ${this.save.diary.length}/40</h3>
+        <p class="small">Seeds caught: ${this.save.stats.caught ?? 0} · Storm Watch best: ${Math.floor(this.save.storm.best / 60)}:${String(this.save.storm.best % 60).padStart(2, '0')}</p>
+        <button class="wp-btn hit" data-a="close">${icon('check', 22)} Close</button>
+      </div>`;
+    this.on($('cards'), { close: () => { $('cards').innerHTML = ''; } });
   }
 
   settingsCard(back?: () => void): void {

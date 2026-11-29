@@ -26,6 +26,7 @@ export function seedLayout(n: number, seed = 1): { dir: Float32Array; len: Float
         const m = Math.hypot(x, yy, z);
         x /= m; yy /= m; z /= m;
         L = 0.72 + 0.2 * (1 - k2);
+        if (yy < -0.22 && z > 0.18) continue;
       }
       dir[k * 3] = x; dir[k * 3 + 1] = yy; dir[k * 3 + 2] = z;
       len[k] = L * (0.9 + rnd() * 0.18);

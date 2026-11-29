@@ -9,6 +9,7 @@ import { createDandelions, createFlyingSeeds, type DandelionField, type FlyingSe
 import { POT, buildPot, type WorldSet } from '../assets/art/sets.ts';
 import { SETS } from '../assets/art/worlds.ts';
 import { createSky, type Sky } from '../assets/art/sky.ts';
+import { buildHat } from '../assets/art/wardrobe.ts';
 import { PuffAnimator, applyPose } from './puffAnim.ts';
 
 export class Stage {
@@ -31,6 +32,12 @@ export class Stage {
   flash = 0;
   /** haze multiplier (the Meadow looks far down the hill) */
   fogK = 1;
+  /** what she wears: a hat id ('' none) and a pot id */
+  outfit = { hat: '', pot: 'terracotta' };
+  private hat: THREE.Mesh | null = null;
+  private hq = new THREE.Quaternion();
+  private hp = new THREE.Vector3();
+  private hy = new THREE.Vector3();
   /** the wind at Puff (x, z) and gustiness */
   wind = new THREE.Vector3();
   private rig: Rig = { ...WORLD_LIGHT[0].keys[1] };
@@ -71,7 +78,7 @@ export class Stage {
     const make = SETS[id] ?? SETS[1];
     this.set = make(this.look);
     this.scene.add(this.set.group);
-    this.pot = buildPot(this.look, this.wet);
+    this.pot = buildPot(this.look, this.wet, this.outfit.pot);
     this.scene.add(this.pot);
     const d = this.puff.dandy(0);
     d.x = 0; d.y = POT.soil; d.z = 0;
@@ -98,6 +105,10 @@ export class Stage {
     const w = this.world;
     this.world = 0;
     this.setWorld(w);
+    const o = this.outfit;
+    this.outfit = { hat: '', pot: o.pot };
+    this.hat = null;
+    this.setOutfit(o.hat, o.pot);
     this.resize(this.w, this.h, this.pr);
   }
 
@@ -133,6 +144,24 @@ export class Stage {
     }
   }
 
+  /** Dress her: a hat ('' for none) and a pot. */
+  setOutfit(hat: string, pot: string): void {
+    const potChanged = pot !== this.outfit.pot;
+    this.outfit = { hat, pot };
+    if (this.hat) { this.scene.remove(this.hat); this.hat.geometry.dispose(); this.hat = null; }
+    const h = buildHat(this.look, hat);
+    if (h) { this.hat = h; this.scene.add(h); }
+    if (potChanged && this.pot) {
+      const x = this.pot.position.x;
+      this.scene.remove(this.pot);
+      this.look.removeCaster(this.pot);
+      this.pot.geometry.dispose();
+      this.pot = buildPot(this.look, this.wet, pot);
+      this.pot.position.x = x;
+      this.scene.add(this.pot);
+    }
+  }
+
   frame(time: number, dt: number): void {
     this.light();
     this.look.uniforms.uWind.value.copy(this.wind);
@@ -144,6 +173,15 @@ export class Stage {
     d.bendX += this.wind.x * 0.18;
     d.bendZ += this.wind.y * 0.1;
     this.puff.update(time);
+    if (this.hat) {
+      const r = this.puff.head(0, this.hp);
+      this.puff.headQuat(0, this.hq);
+      this.hy.set(0, 1, 0).applyQuaternion(this.hq);
+      this.hat.position.copy(this.hp).addScaledVector(this.hy, r * 0.82);
+      this.hat.quaternion.copy(this.hq);
+      this.hat.scale.setScalar((r / 0.33) * (d.stage === 3 ? 0.95 : 0.85));
+      this.hat.visible = !d.hidden;
+    }
     this.flying.commit();
     this.look.render(this.scene, this.camera, time);
   }

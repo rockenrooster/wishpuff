@@ -33,7 +33,14 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
   let jarAt = -1;
   let blanketOn = false;
   const dt = 1 / 60;
-  const has = (t: Parameters<Day['has']>[0]) => day.has(t);
+  const has = (t: Parameters<Day['has']>[0]) => (t === 'jar' && noJar ? false : day.has(t));
+  // the Day's tasks: a careful player works on them, a novice only by chance
+  const task = (k: string) => def.tasks.find((t) => t.kind === k);
+  const noJar = !!task('noJar');
+  const wantWater = careful ? task('water')?.n ?? 0 : 0;
+  const wantPet = careful ? task('pet')?.n ?? 0 : 0;
+  const wantCatch = careful ? task('catch')?.n ?? 0 : 0;
+  const wantFeed = careful && !!task('feed');
   while (!day.done) {
     const now = day.t;
     // look at the threats
@@ -48,8 +55,9 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
     }
     // needs
     if (pour > 0) { pour -= dt; day.pour({ x: day.potX, y: 0.7 }); if (pour <= 0) day.pour(null); }
-    else if (day.water < (careful ? 50 : 30) && r() < dt * 3) pour = careful ? 2.2 : 3.5;
-    if (day.food < (careful ? 45 : 25) && day.feedsLeft > 0 && r() < dt * 2) day.feed();
+    else if ((day.water < (careful ? 50 : 30) || ((day.counts.water ?? 0) < wantWater && day.water < 72 && day.t > 6)) && r() < dt * 3) pour = careful ? 2.2 : 3.5;
+    if ((day.food < (careful ? 45 : 25) || (wantFeed && !day.counts.feed && day.t > 8)) && day.feedsLeft > 0 && r() < dt * 2) day.feed();
+    if (careful && task('sing') && day.clock > 0.82 && !day.counts.sing && has('song')) day.sing();
     if (def.beam) {
       const beamX = -1.25 + 2.5 * day.clock;
       if (Math.abs(day.potX - beamX) > (careful ? 0.25 : 0.6)) day.dragPot(day.potX + Math.sign(beamX - day.potX) * dt * 1.5);
@@ -60,13 +68,13 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
     if (petting > 0) {
       petting -= dt;
       if (!statik) day.stroke(day.head.x + Math.sin(now * 2) * 0.3, day.head.y + 0.2, r() < slip * 0.05 ? 3 : 1.0);
-    } else if (!busy && day.joy < 70 && r() < dt * 0.6) petting = 1.5;
+    } else if (!busy && (day.joy < 70 || (day.counts.pet ?? 0) < wantPet) && r() < dt * 0.6) petting = 1.5;
     // catch seeds in the air
     catchCd -= dt;
     if (catchCd <= 0) {
       const f = day.flyers.find((g) => g.alive && g.age > react && Math.abs(g.x) < 3);
-      if (f && r() < (careful ? 0.55 : 0.2)) day.tap(f.x + (r() - 0.5) * 0.1, f.y + (r() - 0.5) * 0.1);
-      catchCd = careful ? 0.5 : 1.4;
+      if (f && r() < (careful ? (wantCatch ? 0.85 : 0.55) : 0.2)) day.tap(f.x + (r() - 0.5) * 0.1, f.y + (r() - 0.5) * 0.1);
+      catchCd = careful ? (wantCatch ? 0.3 : 0.5) : 1.4;
     }
     // let go of things that are no longer needed
     if (day.hands.side && now > cupUntil) day.cup(0);

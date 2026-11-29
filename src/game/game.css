@@ -143,3 +143,29 @@ body.left-handed #tray .tools { flex-direction: row-reverse; }
 .meadowtop { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 8px); display: flex; gap: 0.5em; align-items: center; padding: 0 10px; }
 .meadowtop .wp-pill:last-child { margin-left: auto; }
 .title .ct { background: rgba(255, 255, 255, 0.7); border-radius: 999px; padding: 0 0.45em; font-size: 0.8em; }
+
+/* ---- shop and album ---- */
+#cards .card.shop { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 10px); width: min(94vw, 26em); max-height: 52vh; }
+.shoptop { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+.shoptop b { display: flex; align-items: center; gap: 0.3em; color: #c8322a; }
+.items { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45em; overflow-y: auto; max-height: 30vh; touch-action: pan-y; }
+.item { display: flex; flex-direction: column; align-items: center; gap: 0.2em; border: 0; border-radius: 0.9em; padding: 0.5em 0.3em; font: inherit; font-size: 0.72em; color: var(--wp-cocoa); background: #fff; box-shadow: 0 3px 0 #ead8bc; cursor: pointer; transition: transform 0.12s var(--wp-ease); }
+.item:hover, .item:focus-visible { box-shadow: 0 3px 0 #ead8bc, 0 0 0 3px var(--wp-cocoa); outline: none; }
+.item:active { transform: translateY(2px) scale(0.96); }
+.item.on { background: #fff6cc; box-shadow: 0 3px 0 var(--wp-butter-deep), 0 0 0 3px var(--wp-butter); }
+.item.poor { opacity: 0.55; }
+.item .pr { display: flex; align-items: center; gap: 0.2em; font-size: 0.9em; color: #c88a10; }
+.item.have .pr { color: var(--wp-mint-deep); }
+.card.album { max-height: 86vh; overflow-y: auto; text-align: left; align-items: stretch; touch-action: pan-y; }
+.card.album h2 { text-align: center; }
+.card.album h3 { margin: 0.4em 0 0.1em; font-size: 0.9em; }
+.season { display: grid; grid-template-columns: 7.5em 1fr 3em; gap: 0.4em; align-items: center; font-size: 0.75em; }
+.season .bar { height: 0.6em; border-radius: 999px; background: #f0e2cc; overflow: hidden; }
+.season .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffe680, #ffb020); }
+.swatches { display: flex; flex-wrap: wrap; gap: 0.35em; }
+.sw { width: 1.4em; height: 1.4em; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7), 0 1px 0 #ead8bc; }
+.sw:not(.got) { opacity: 0.5; }
+.wl { list-style: none; margin: 0; padding: 0; font-size: 0.8em; display: flex; flex-direction: column; gap: 0.2em; }
+.wl li { display: flex; align-items: center; gap: 0.3em; }
+.card .small { font-size: 0.75em; opacity: 0.8; }
+.title .wp-btn.small { font-size: calc(var(--wp-unit) * 0.8); }

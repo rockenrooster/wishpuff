@@ -98,6 +98,8 @@ export interface DandelionField {
   seedTip(i: number, seed: number, outPos: THREE.Vector3, outDir?: THREE.Vector3): THREE.Vector3;
   /** head centre and radius (world), as drawn this frame */
   head(i: number, out: THREE.Vector3): number;
+  /** the head's orientation as drawn this frame */
+  headQuat(i: number, out: THREE.Quaternion): THREE.Quaternion;
   update(time: number): void;
   dispose(): void;
 }
@@ -958,6 +960,10 @@ export function createDandelions(look: Look, o: FieldOptions): DandelionField {
     head(i, out) {
       out.copy(headC[i]);
       return headR[i];
+    },
+    headQuat(i, out) {
+      m4.makeBasis(axX[i], axY[i], axZ[i]);
+      return out.setFromRotationMatrix(m4);
     },
     update(time) {
       void time;

@@ -10,6 +10,7 @@ import { POT, glassMaterial } from '../assets/art/sets.ts';
 import { SHAPE, createVfx, type Vfx } from '../assets/art/vfx.ts';
 import { lathe } from '../assets/art/kit.ts';
 import { Day, type DayDef, type SimEvent, type Threat, type ToolId } from '../sim/day.ts';
+import { stormEvents } from '../sim/days.ts';
 import type { AudioEngine, Haptics } from './audio.ts';
 import { Hud, INSTANT } from './hud.ts';
 import type { Stage } from './stage.ts';
@@ -60,6 +61,8 @@ export class Play {
   private tipShown = false;
   private sfxCd = new Map<string, number>();
   private huddleOn: boolean;
+  /** Storm Watch: events keep coming until her fluff is under a quarter */
+  endless: { world: number; seed: number } | null = null;
 
   readonly stage: Stage;
   readonly def: DayDef;
@@ -231,6 +234,12 @@ export class Play {
       for (const e of this.ev) this.juice(e);
       this.ev.length = 0;
       if (d.done && !this.dusk) this.startDusk();
+      if (this.endless) {
+        const evs = this.def.events;
+        const last = evs.length ? evs[evs.length - 1].t : 0;
+        if (last < d.t + 12) evs.push(...stormEvents(this.endless.world, Math.max(last + 3, d.t + 4), this.endless.seed++));
+        if (d.kept < 0.25 && !this.dusk) { this.startDusk(); }
+      }
     }
     if (this.dusk) {
       this.ending += dt;
@@ -472,8 +481,8 @@ export class Play {
     const d = this.day;
     const st = this.stage;
     const head = d.head;
-    // the light: the Day's clock; night Days stay dark; a dusk push into gold
-    st.clock = this.def.night ? 0.5 : 0.08 + d.clock * 0.88;
+    // the light: the Day's clock; night Days stay dark; a dusk push into gold; Storm Watch, a stormy afternoon
+    st.clock = this.endless ? 0.55 : this.def.night ? 0.5 : 0.08 + d.clock * 0.88;
     st.night = this.def.night ? 1 : 0;
     const overcast = this.def.weather === 'cloudy' || this.def.weather === 'rain' ? 0.6 : 0;
     const raining = d.threats.some((t) => (t.kind === 'rain' || t.kind === 'downpour' || t.kind === 'hail') && t.phase === 'act');

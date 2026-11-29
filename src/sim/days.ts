@@ -233,13 +233,26 @@ function compose(w: number, n: number, name: string, story: string): DayDef {
       if (stage !== 'puff' && p.cost > 0.9) continue;
       const ev: EventDef = { t: r2(t), kind: p.kind };
       if (p.side) ev.side = r() < 0.5 ? -1 : 1;
-      if (p.power) ev.power = r2(p.power[0] + r() * (p.power[1] - p.power[0]) * Math.min(1, n / 15));
+      if (p.power) ev.power = r2((p.power[0] + r() * (p.power[1] - p.power[0]) * Math.min(1, n / 15)) * (1 + Math.max(0, w - 2) * 0.05));
       if (p.dur) ev.dur = r2(p.dur[0] + r() * (p.dur[1] - p.dur[0]));
       if (p.n) ev.n = Math.round(p.n[0] + r() * (p.n[1] - p.n[0]));
       events.push(ev);
       spent += p.cost * (ev.power ?? 1);
+      // from the middle of a world on (and more in later worlds), a second thing can come close behind
+      if (stage === 'puff' && n >= 10 && w >= 3 && r() < 0.18 + (w - 3) * 0.08) {
+        const q = pool[Math.floor(r() * pool.length)];
+        if (q.kind !== p.kind && q.cost <= 1) {
+          const ev2: EventDef = { t: r2(t + 1.2 + r() * 1.5), kind: q.kind };
+          if (q.side) ev2.side = r() < 0.5 ? -1 : 1;
+          if (q.power) ev2.power = r2(q.power[0] + r() * (q.power[1] - q.power[0]) * 0.6);
+          if (q.dur) ev2.dur = r2(q.dur[0]);
+          if (q.n) ev2.n = q.n[0];
+          events.push(ev2);
+          spent += q.cost;
+        }
+      }
       // room to answer: a telegraph and a breath between hard things
-      t += 5.5 + (ev.dur ?? 0) * 0.5 + r() * (9 - Math.min(5, n * 0.25));
+      t += (w >= 4 ? 4.8 : 5.5) + (ev.dur ?? 0) * 0.5 + r() * (9 - Math.min(5, n * 0.25));
     }
     // always one kind visitor
     if (!events.some((e) => e.kind === 'butterfly' || e.kind === 'bee')) events.push({ t: r2(seconds * 0.45), kind: r() < 0.5 ? 'butterfly' : 'bee', side: r() < 0.5 ? -1 : 1 });
@@ -302,6 +315,42 @@ export function allDays(): DayDef[] {
   out.push(fromSpec(21, { name: 'First Wish', story: 'Her puff is perfect. Time to make your very first wish.', stage: 'wish', seconds: 600, tools: [] }));
   for (let w = 2; w <= 5; w++) NAMES[w].forEach(([name, story], i) => out.push(compose(w, i + 1, name, story)));
   cache = out;
+  return out;
+}
+
+/** The Daily Dew (PLAN.md section 15): one seeded Day for each date, from a later world's pool, with a twist. */
+export function dailyDay(dateKey: number): DayDef {
+  const r = rng(dateKey * 2654435761);
+  const w = 2 + Math.floor(r() * 4);
+  const n = 10 + Math.floor(r() * 9);
+  const base = compose(w, n, 'Daily Dew', '');
+  const twists = ['A gusty one!', 'Lots of visitors today.', 'The weather cannot make up its mind.', 'Busy, busy, busy.', 'A sleepy, windy day.'];
+  return { ...base, id: `daily-${dateKey}`, name: 'Daily Dew', story: twists[dateKey % twists.length], n: 0 };
+}
+
+/** Storm Watch: an endless Day; its events are added as it runs (play.ts). */
+export function stormDay(world: number): DayDef {
+  const base = compose(world, 12, 'Storm Watch', 'How long can you keep her fluff on?');
+  return { ...base, id: 'storm', n: 0, seconds: 100000, events: [], tasks: [], weather: 'cloudy', tools: [...new Set([...base.tools, 'jar', 'umbrella', 'shield'] as ToolId[])].filter((t) => t !== 'hat') };
+}
+
+/** More events for Storm Watch after time t: harder the longer it runs. */
+export function stormEvents(world: number, t: number, seed: number): EventDef[] {
+  const r = rng(seed);
+  const pool = POOLS[Math.max(2, world)].filter((p) => !p.night);
+  const out: EventDef[] = [];
+  const k = Math.min(2.2, 1 + t / 120);
+  let at = t;
+  for (let i = 0; i < 3; i++) {
+    const p = pool[Math.floor(r() * pool.length)];
+    const ev: EventDef = { t: r2(at), kind: p.kind };
+    if (p.side) ev.side = r() < 0.5 ? -1 : 1;
+    if (p.power) ev.power = r2(Math.min(1.5, (p.power[0] + r() * (p.power[1] - p.power[0])) * (0.85 + 0.25 * k)));
+    if (p.dur) ev.dur = r2(p.dur[0] + r() * (p.dur[1] - p.dur[0]));
+    if (p.n) ev.n = Math.round(p.n[0] + r() * (p.n[1] - p.n[0]));
+    out.push(ev);
+    at += Math.max(2.6, 7.5 - t / 40) + r() * 2;
+  }
   return out;
 }
 

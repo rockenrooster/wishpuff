@@ -182,3 +182,17 @@ body.left-handed #tray .tools { flex-direction: row-reverse; }
 .card.photo img { width: 100%; border-radius: 0.8em; }
 .flashfx { position: fixed; inset: 0; background: #fff; pointer-events: none; animation: wp-flash 0.45s ease-out forwards; z-index: 50; }
 @keyframes wp-flash { from { opacity: 0.85; } to { opacity: 0; } }
+
+.card .tools .tl.new { box-shadow: 0 2px 0 #e7d3b3, 0 0 0 3px #ff8fb8; position: relative; }
+.card .tools .tl.new::after { content: 'NEW'; position: absolute; top: -0.9em; left: 50%; transform: translateX(-50%); font-size: 0.5em; background: #ff8fb8; color: #fff; padding: 0 0.4em; border-radius: 999px; }
+.card.help { max-height: 86vh; overflow-y: auto; touch-action: pan-y; text-align: left; align-items: stretch; }
+.card.help h2 { text-align: center; }
+.helprows { display: flex; flex-direction: column; gap: 0.5em; font-size: 0.78em; }
+.helprows .hr { display: flex; gap: 0.6em; align-items: flex-start; }
+.helprows .tl { flex: none; width: 2.2em; height: 2.2em; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: 0 2px 0 #e7d3b3; }
+
+#tray .tools.six { flex-wrap: nowrap; gap: 0.35em; }
+#tray .tools.six .tool { width: 2.75em; min-width: 2.75em; height: 2.75em; min-height: 2.75em; }
+#tray .tools.many { gap: 0.3em; }
+#tray .tools.many .tool { width: 2.55em; min-width: 2.55em; height: 2.55em; min-height: 2.55em; }
+#tray .tools.six .tool svg, #tray .tools.many .tool svg { width: 1.25em; height: 1.25em; }

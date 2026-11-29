@@ -126,7 +126,7 @@ export class Stage {
 
   /** Light: the world's rig at the clock, the key following the sun. */
   private light(): void {
-    const wl = WORLD_LIGHT[(this.world - 1) % WORLD_LIGHT.length];
+    const wl = WORLD_LIGHT[this.world === 6 ? 2 : (this.world - 1) % WORLD_LIGHT.length];
     rigAt(wl, this.clock, this.night, this.rig);
     sunDir(this.clock, this.key, this.world === 5 ? 0.7 : 1);
     if (this.night > 0) {

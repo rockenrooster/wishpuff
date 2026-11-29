@@ -98,8 +98,8 @@ export function buildGarden(look: Look): WorldSet {
 
 // ---- World 3: the windy meadow -----------------------------------------------------------------------
 
-export function buildMeadow(look: Look): WorldSet {
-  return outdoor(3, look, (b, group, movers) => {
+export function buildMeadow(look: Look, sandbox = false): WorldSet {
+  return outdoor(sandbox ? 6 : 3, look, (b, group, movers) => {
     b.add(new THREE.PlaneGeometry(60, 40).rotateX(-Math.PI / 2), { color: 0x8cc456, pat: PAT.grass }, M.at(0, 0, -10));
     for (let i = 0; i < 5; i++) b.add(new THREE.SphereGeometry(9 + i * 2, 32, 16), { color: [0x7cb850, 0x8cc460, 0x6eaa48, 0x98cc6a, 0x80bc58][i], pat: PAT.grass }, M.at(-20 + i * 11, -6 + (i % 2) * 1.5, -30 - (i % 3) * 6, 0, 0, 0, 1.6, 0.6, 1));
     for (let i = 0; i < 16; i++) b.add(new THREE.DodecahedronGeometry(0.35 + (i % 3) * 0.08, 1), { color: 0xb8b0a0, pat: PAT.stone }, M.at(-6 + i * 0.8, 0.25, -7 + Math.sin(i) * 0.2, i, i * 2, 0, 1, 0.7, 1));
@@ -129,7 +129,9 @@ export function buildMeadow(look: Look): WorldSet {
       group.add(km);
       movers.push(km);
     }
-  }, { count: 5200, area: [-5.5, 5.5, -6.5, 3.2], avoid: [[0, 0, 1.5], [-3.0, 0.4, 1.0], [0, 1.6, 1.4]], height: 1.15, colour: 0x5c9e3a, colour2: 0x9ad05a, flowers: 0.07 },
+  }, sandbox
+    ? { count: 6000, area: [-9, 9, -11, 3.2], avoid: [[0, 0, 0.9], [-3.0, 0.4, 1.0]], height: 0.42, colour: 0x5c9e3a, colour2: 0x9ad05a, flowers: 0.1 }
+    : { count: 5200, area: [-5.5, 5.5, -6.5, 3.2], avoid: [[0, 0, 1.5], [-3.0, 0.4, 1.0], [0, 1.6, 1.4]], height: 1.15, colour: 0x5c9e3a, colour2: 0x9ad05a, flowers: 0.07 },
   (_set, movers, time) => {
     movers[0].rotation.z = time * 1.1;
     movers[1].position.y = 7.5 + Math.sin(time * 0.8) * 0.4; movers[1].rotation.z = Math.sin(time * 1.1) * 0.25;
@@ -231,4 +233,4 @@ export function buildGreenhouse(look: Look): WorldSet {
   return set;
 }
 
-export const SETS: Record<number, (look: Look) => WorldSet> = { 1: buildWindowsill, 2: buildGarden, 3: buildMeadow, 4: buildWoods, 5: buildGreenhouse };
+export const SETS: Record<number, (look: Look) => WorldSet> = { 1: buildWindowsill, 2: buildGarden, 3: (l) => buildMeadow(l), 4: buildWoods, 5: buildGreenhouse, 6: (l) => buildMeadow(l, true) };

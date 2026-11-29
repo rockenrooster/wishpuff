@@ -59,7 +59,7 @@ export class Hud {
     this.tools = ['hand', ...day.def.tools.filter((t) => t !== 'hand')];
     if (huddle && day.n) this.tools.push('huddle');
     const tray = $('tray');
-    tray.innerHTML = `<div class="wp-bar tools">${this.tools.map((t) => `<button class="wp-btn round tool ${TOOL_INFO[t].cls} hit" data-t="${t}" aria-label="${TOOL_INFO[t].name}">${icon(TOOL_INFO[t].icon, 28)}<span class="count"></span></button>`).join('')}</div>`;
+    tray.innerHTML = `<div class="wp-bar tools ${this.tools.length > 6 ? 'many' : this.tools.length > 5 ? 'six' : ''}">${this.tools.map((t) => `<button class="wp-btn round tool ${TOOL_INFO[t].cls} hit" data-t="${t}" aria-label="${TOOL_INFO[t].name}">${icon(TOOL_INFO[t].icon, 28)}<span class="count"></span></button>`).join('')}</div>`;
     tray.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.onTool(b.dataset.t as ToolId); }));
     $('marks').innerHTML = '';
     this.marks.clear();

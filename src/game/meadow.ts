@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { EYES, MOUTH, STAGE, createDandelions, type DandelionField } from '../assets/art/puff.ts';
 import { SHAPE, createVfx, type Vfx } from '../assets/art/vfx.ts';
+import { makeActor, type Actor } from '../assets/art/actors.ts';
 import type { AudioEngine, Haptics } from './audio.ts';
 import type { Save } from './save.ts';
 import type { Stage } from './stage.ts';
@@ -45,6 +46,8 @@ export class Meadow {
   private v2 = new THREE.Vector2();
   private v3 = new THREE.Vector3();
   private time = 0;
+  private flies: { a: Actor; target: number; t: number; x: number; y: number; z: number }[] = [];
+  private bubbleT = 0;
   onToast: (s: string) => void = () => {};
   /** a long press on a Dandeling: name it (the index into the drawn plants) */
   onName: (i: number) => void = () => {};
@@ -76,8 +79,12 @@ export class Meadow {
     const now = Date.now();
     plants.forEach((p, i) => {
       const d = this.field.dandy(i);
-      d.x = p.x;
-      d.z = p.z;
+      // a loose spiral round Puff, behind and beside her (the front stays clear for the camera)
+      const a = 1.2 + i * 2.39996 * 0.62;
+      const rad = 1.25 + Math.sqrt(i + 1) * 0.62;
+      const jx = (((p.id * 0.37) % 1) - 0.5) * 0.4, jz = (((p.id * 0.71) % 1) - 0.5) * 0.4;
+      d.x = Math.cos(a) * rad * 1.25 + jx;
+      d.z = -Math.abs(Math.sin(a)) * rad - 0.4 + jz;
       d.y = 0;
       d.scale = 0.5 + ((p.id * 0.37) % 1) * 0.15;
       d.colour = p.colour;
@@ -128,6 +135,23 @@ export class Meadow {
       this.onToast(`+${lifted} wishes on the breeze`);
     }
   }
+  /** a few butterflies flutter in and land on Dandelings (each lands, rests, moves on) */
+  butterflies(): void {
+    if (this.flies.length >= 5 || !this.n) return;
+    for (let k = 0; k < 3; k++) {
+      const a = makeActor(this.stage.look, 'butterfly');
+      this.stage.scene.add(a.group);
+      this.flies.push({ a, target: Math.floor(Math.random() * this.n), t: -k * 0.8, x: this.panX + (Math.random() < 0.5 ? -6 : 6), y: 3 + Math.random(), z: -3 - Math.random() * 4 });
+    }
+    this.audio.play('sfx.flutter');
+  }
+  /** bubbles drift across the hill; the Dandelings look up and giggle */
+  bubbles(): void {
+    this.bubbleT = 5;
+    this.audio.play('sfx.bubbles');
+    for (let k = 0; k < 4; k++) this.vfx.emit('bubbles', this.v3.set(this.panX - 3 + k * 2, 0.8, -2 - k * 2), { vx: 0.4 });
+  }
+
   toggleNight(): void {
     this.night = !this.night;
     this.audio.setStems({ calm: this.night ? 0.4 : 1, night: this.night ? 1 : 0 }, 2);
@@ -238,6 +262,30 @@ export class Meadow {
       d.lookX = Math.sin(time * 0.3 + ph) * 0.5;
       d.open = this.night ? 0.25 : 1;
     }
+    // butterflies: fly to a Dandeling's head, rest a while, then pick another
+    const hv = new THREE.Vector3();
+    for (const f of this.flies) {
+      f.t += dt;
+      if (f.t < 0) continue;
+      const r = this.field.head(Math.min(f.target, this.n - 1), hv);
+      const tx = hv.x, ty = hv.y + r * 1.2, tz = hv.z;
+      const resting = f.t > 2.5 && f.t < 6;
+      const k = Math.min(1, dt * (resting ? 6 : 1.4));
+      f.x += (tx - f.x) * k; f.y += (ty + (resting ? 0 : Math.sin(time * 5) * 0.2) - f.y) * k; f.z += (tz - f.z) * k;
+      if (f.t > 6) { f.t = 0; f.target = Math.floor(Math.random() * this.n); }
+      const g = f.a.group;
+      g.visible = true;
+      g.position.set(f.x, f.y, f.z);
+      g.rotation.set(0.4, Math.atan2(tx - f.x, 0.5), 0);
+      g.scale.setScalar(0.7);
+      const flap = resting ? Math.sin(time * 2.5) * 0.5 : Math.sin(time * 14) * 1.1;
+      if (f.a.parts.wingL) { f.a.parts.wingL.rotation.z = flap; f.a.parts.wingR.rotation.z = -flap; }
+      if (resting && f.target < this.n) { const d = this.field.dandy(f.target); d.eyes = EYES.happy; d.blush = 1; d.lookY = 1; }
+    }
+    if (this.bubbleT > 0) {
+      this.bubbleT -= dt;
+      for (let i = 0; i < this.n; i++) { const d = this.field.dandy(i); d.lookY = 0.8; d.rx = -0.45; if ((i + Math.floor(time * 2)) % 9 === 0) { d.eyes = EYES.happy; d.mouth = MOUTH.grin; d.mouthOpen = 0.5; } }
+    }
     for (const b of this.bounces) {
       b.t += dt;
       const d = this.field.dandy(b.i);
@@ -256,6 +304,7 @@ export class Meadow {
 
   dispose(): void {
     this.stage.fogK = 1;
+    for (const f of this.flies) this.stage.scene.remove(f.a.group);
     this.stage.scene.remove(this.field.object3d);
     this.field.dispose();
     this.stage.scene.remove(this.vfx.object3d);

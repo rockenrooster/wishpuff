@@ -442,7 +442,10 @@ class App {
   intro(d: DayDef): void {
     this.setScreen('intro');
     this.current = d;
-    const tools = ['hand', ...d.tools].map((t) => `<span class="tl" title="${TOOL_INFO[t as keyof typeof TOOL_INFO].name}">${icon(TOOL_INFO[t as keyof typeof TOOL_INFO].icon, 22)}</span>`).join('');
+    // a tool is NEW on the Day it first appears in the campaign
+    const seen = new Set<string>();
+    for (const x of allDays()) { if (x.id === d.id) break; for (const t of x.tools) seen.add(t); }
+    const tools = ['hand', ...d.tools].map((t) => `<span class="tl ${d.n && !seen.has(t) && t !== 'hand' ? 'new' : ''}" title="${TOOL_INFO[t as keyof typeof TOOL_INFO].name}">${icon(TOOL_INFO[t as keyof typeof TOOL_INFO].icon, 22)}</span>`).join('');
     const best = this.save.days[d.id];
     $('cards').innerHTML = `
       <div class="scrim hit" data-a="close"></div>
@@ -623,7 +626,7 @@ class App {
     this.endPlay();
     $('screen').innerHTML = '';
     this.setScreen('meadow');
-    this.stage.setWorld(3);
+    this.stage.setWorld(6);
     this.stage.setPuffStage(3);
     this.stage.puff.setLayout(0, this.stage.puff.seedsPer);
     const m = new Meadow(this.stage, this.save, this.audio, this.haptics);
@@ -632,10 +635,12 @@ class App {
     this.meadow = m;
     const n = m.count();
     $('hud').innerHTML = `<div class="meadowtop"><button class="wp-btn round small cream hit" data-a="home" aria-label="Home">${icon('home', 22)}</button><div class="wp-pill">${icon('meadow', 20)} <b>${n}</b> Dandelings</div><div class="wp-pill">${icon('wish', 18)} <b id="mwish">${this.save.wishes}</b></div></div>`;
-    $('tray').innerHTML = `<div class="wp-bar tools">
+    $('tray').innerHTML = `<div class="wp-bar tools six">
       <button class="wp-btn round tool sky hit" data-m="rain" aria-label="Rain">${icon('umbrella', 28)}</button>
       <button class="wp-btn round tool lilac hit" data-m="sing" aria-label="Sing">${icon('song', 28)}</button>
       <button class="wp-btn round tool cream hit" data-m="breeze" aria-label="Breeze">${icon('seed', 28)}</button>
+      <button class="wp-btn round tool blossom hit" data-m="fly" aria-label="Butterflies">${icon('heart', 28)}</button>
+      <button class="wp-btn round tool sky hit" data-m="bubbles" aria-label="Bubbles">${icon('bubbles', 28)}</button>
       <button class="wp-btn round tool butter hit" data-m="night" aria-label="Day and night">${icon('lantern', 28)}</button>
     </div>`;
     this.on($('hud'), { home: () => this.showTitle() });
@@ -648,6 +653,8 @@ class App {
       if (k === 'sing') m.sing();
       if (k === 'breeze') { m.breeze(); const w = document.getElementById('mwish'); if (w) w.textContent = String(this.save.wishes); }
       if (k === 'night') m.toggleNight();
+      if (k === 'fly') m.butterflies();
+      if (k === 'bubbles') m.bubbles();
     }));
     if (!n) this.toast('Make a wish to plant your first Dandelings here');
     else this.toast('Tap a Dandeling. Hold one to name it.');
@@ -903,6 +910,7 @@ class App {
         <div class="line">Calm motion ${tog('reducedMotion', !!s.reducedMotion)}</div>
         <div class="line">Graphics <span class="seg">${(['auto', 'low', 'mid', 'high'] as const).map((t) => `<button class="hit ${s.tier === t ? 'on' : ''}" data-tier="${t}">${t === 'auto' ? 'Auto' : t === 'low' ? 'Low' : t === 'mid' ? 'Medium' : 'High'}</button>`).join('')}</span></div>
         <div class="line">Her name <button class="wp-btn small cream hit" data-a="rename">${esc(this.save.name)}</button></div>
+        <div class="line">How to play <button class="wp-btn small clover hit" data-a="help">${icon('leaf', 18)} Help</button></div>
         <button class="wp-btn hit" data-a="close">${icon('check', 24)} Done</button>
         <p class="build">Wishpuff ${BUILD}</p>
       </div>`;
@@ -937,7 +945,37 @@ class App {
     this.on(card, {
       close: () => { card.innerHTML = ''; back?.(); },
       rename: () => this.nameCard(() => this.settingsCard(back)),
+      help: () => this.helpCard(() => this.settingsCard(back)),
     });
+  }
+
+  /** How to play: every tool in a line. */
+  helpCard(back: () => void): void {
+    const rows: [string, string, string][] = [
+      ['hand', 'Hands', 'Stroke her head SLOWLY to pet her. Tap bugs to flick them. Tap floating seeds to catch them. Press and hold beside her to cup her on that side.'],
+      ['water', 'Watering can', 'Pick it, then press and hold over her pot. Not on her head!'],
+      ['food', 'Compost tea', 'A snack for her soil, three a Day.'],
+      ['jar', 'Glass jar', 'Covers her from everything for a few seconds. She needs air and sun, so not for long.'],
+      ['shield', 'Leaf shield', 'Drag it to the side the wind comes from.'],
+      ['umbrella', 'Umbrella', 'Keeps rain, hail and drips off her. A strong gust turns it inside out.'],
+      ['tissue', 'Tissue', 'When she goes "ah... ah...", tap it just before the sneeze.'],
+      ['ladybug', 'Dot', 'Sends Dot to munch an aphid.'],
+      ['song', 'Song', 'Calms her (sing before thunder booms).'],
+      ['bubbles', 'Bubbles', 'Children, kittens and birds would rather chase bubbles.'],
+      ['lantern', 'Lantern', 'Light at night: she is braver, and moths go to it.'],
+      ['blanket', 'Blanket', 'Keeps the frost off. Take it off for the sun.'],
+      ['hat', 'Sun hat', 'Shade on a hot day.'],
+      ['huddle', 'Huddle', 'She tucks her fluff in tight for a few seconds.'],
+    ];
+    $('cards').innerHTML = `
+      <div class="scrim hit" data-a="back"></div>
+      <div class="wp-card card help">
+        <h2>How to look after ${esc(this.save.name)}</h2>
+        <p class="small">Every seed on her head is fragile. Things coming show a marker at the edge first. Keep her four dials up: water, sun, food and joy. A sad, thirsty dandelion loses fluff more easily.</p>
+        <div class="helprows">${rows.map(([ic, n, t]) => `<div class="hr"><span class="tl">${icon(TOOL_INFO[ic as keyof typeof TOOL_INFO]?.icon ?? ic, 22)}</span><div><b>${n}</b><br>${t}</div></div>`).join('')}</div>
+        <button class="wp-btn hit" data-a="back">${icon('check', 22)} Got it</button>
+      </div>`;
+    this.on($('cards'), { back });
   }
 
   /** click handlers for [data-a] buttons inside an element */

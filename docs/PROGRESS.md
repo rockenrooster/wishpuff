@@ -92,7 +92,19 @@ update" against build-8.
 - Tests: 10 (a gentle-mode test added). Checked on the emulator: every new hat, glasses and pot, the kite, music box,
   rainbow, dress-up bar, glasses tab, settings, goals list, and a free flight end to end.
 
+**Build 11:**
+- **The toy box** (the Meadow's tray is now rain, song, toy box, dress-up, day/night): eight toys in a grid, one tap
+  plays one. New: a **pinwheel** (whirls up the breeze: Wishes from the puffs), a **wind chime** on a shepherd's hook
+  (new baked sound `sfx.chime`, struck tubes on a pentatonic scale; tubes swing, everyone listens with eyes shut), a
+  **firefly jar** (the lid lifts, 26 fireflies spiral out and dance, brighter at night, then go home) and a **sun
+  lamp** (a warm glow and golden motes; the whole meadow sunbathes). With the kite, music box, bubbles, butterflies,
+  rain, song and the rainbow, that is the plan's ten Meadow toys. Props live in `src/assets/art/toys.ts`.
+- **Decorate photos** (Album, a photo, Decorate): 9 frames (none, gingham, polka, stripes, gold, wood, clouds, starry
+  night, rainbow) as a band round the print, and 20 stickers drawn by code with a white die-cut edge (heart, star,
+  sparkle, dandelion clock, sun, cloud, drop, rainbow, moon, leaf, daisy, tulip, ladybug, bee, butterfly, note, bow,
+  crown, mushroom, "wish!"); pick one, tap the photo, Undo; Save keeps it as a new photo (`photos.ts`).
+- Checked on the emulator: every toy, both decorated prints, the save.
+
 **Not done / next (the owner's playtest decides):** the owner's ears on the sound (voice character, music mix,
-the music box); the difficulty after real play; the rest of the planned Meadow toys (pinwheel, wind chime, firefly
-jar, sun lamp); stickers on photos; scarves/bows for Dandelings; the second 12R install (not asked); Google Play is
-out of scope.
+the music box and chime); the difficulty after real play; scarves/bows for Dandelings; moving stickers after placing
+them; the second 12R install (not asked); Google Play is out of scope.

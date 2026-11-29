@@ -11,7 +11,7 @@ import { AudioEngine, Haptics } from './audio.ts';
 import { Flight, type FlightResult } from './flight.ts';
 import { Meadow, stageOf } from './meadow.ts';
 import { STAGE } from '../assets/art/puff.ts';
-import { framePhoto, loadPhotos, savePhotos } from './photos.ts';
+import { BAND, FRAMES, STICKERS, decorate, framePhoto, frameSwatch, loadPhotos, savePhotos, stickerCanvas, type Placed } from './photos.ts';
 import { GOALS, newGoals, type GoalCtx } from './goals.ts';
 import { TOOL_INFO } from './hud.ts';
 import { Play, type PlayResult } from './play.ts';
@@ -720,22 +720,18 @@ class App {
     this.stage.puff.setLayout(0, this.stage.puff.seedsPer);
     const m = new Meadow(this.stage, this.save, this.audio, this.haptics);
     m.onToast = (s) => this.toast(s);
-    m.onWishes = (n) => { this.save.wishes += n; this.persist(); };
+    m.onWishes = (n) => { this.save.wishes += n; this.persist(); const w = document.getElementById('mwish'); if (w) w.textContent = String(this.save.wishes); };
     this.meadow = m;
     const n = m.count();
     const puffs = m.puffs();
     $('hud').innerHTML = `<div class="meadowtop"><button class="wp-btn round small cream hit" data-a="home" aria-label="Home">${icon('home', 22)}</button><div class="wp-pill">${icon('meadow', 20)} <b>${n}</b></div><div class="wp-pill">${icon('wish', 18)} <b id="mwish">${this.save.wishes}</b></div></div>
       ${puffs ? `<button class="wp-btn small sky hit flyfree" data-a="flyfree">${icon('seed', 20)} Free flight</button>` : ''}`;
-    $('tray').innerHTML = `<div class="wp-bar tools many">
+    $('tray').innerHTML = `<div class="wp-bar tools six">
       <button class="wp-btn round tool sky hit" data-m="rain" aria-label="Rain">${icon('umbrella', 28)}</button>
       <button class="wp-btn round tool lilac hit" data-m="sing" aria-label="Sing">${icon('song', 28)}</button>
-      <button class="wp-btn round tool cream hit" data-m="breeze" aria-label="Breeze">${icon('seed', 28)}</button>
-      <button class="wp-btn round tool blossom hit" data-m="fly" aria-label="Butterflies">${icon('heart', 28)}</button>
-      <button class="wp-btn round tool sky hit" data-m="bubbles" aria-label="Bubbles">${icon('bubbles', 28)}</button>
-      <button class="wp-btn round tool butter hit" data-m="night" aria-label="Day and night">${icon('lantern', 28)}</button>
-      <button class="wp-btn round tool sky hit" data-m="kite" aria-label="Kite">${icon('kite', 28)}</button>
-      <button class="wp-btn round tool lilac hit" data-m="musicbox" aria-label="Music box">${icon('musicbox', 28)}</button>
+      <button class="wp-btn round tool clover hit" data-m="toys" aria-label="Toy box">${icon('toybox', 28)}</button>
       <button class="wp-btn round tool blossom hit" data-m="dress" aria-label="Dress up">${icon('hat', 28)}</button>
+      <button class="wp-btn round tool butter hit" data-m="night" aria-label="Day and night">${icon('lantern', 28)}</button>
     </div>`;
     this.on($('hud'), { home: () => this.showTitle(), flyfree: () => this.freeFlight(puffs) });
     this.cameraButton();
@@ -745,18 +741,42 @@ class App {
       const k = b.dataset.m!;
       if (k === 'rain') m.rain();
       if (k === 'sing') m.sing();
-      if (k === 'breeze') { m.breeze(); const w = document.getElementById('mwish'); if (w) w.textContent = String(this.save.wishes); }
       if (k === 'night') m.toggleNight();
-      if (k === 'fly') m.butterflies();
-      if (k === 'bubbles') m.bubbles();
       if (k === 'dress') this.dressBar(m);
-      if (k === 'kite') m.kiteFly();
-      if (k === 'musicbox') m.musicBox();
+      if (k === 'toys') this.toyBox(m);
     }));
     m.onDress = () => { this.persist(); this.checkGoals(); };
     this.checkGoals();
     if (!n) this.toast('Make a wish to plant your first Dandelings here');
     else this.toast('Tap a Dandeling. Hold one to name it.');
+  }
+
+  /** The Meadow's toy box: eight toys in a grid; one tap plays one (and closes the box). */
+  toyBox(m: Meadow): void {
+    const toys: [string, string, () => void][] = [
+      ['pinwheel', 'Pinwheel', () => m.pinwheel()],
+      ['bubbles', 'Bubbles', () => m.bubbles()],
+      ['butterfly', 'Butterflies', () => m.butterflies()],
+      ['kite', 'Kite', () => m.kiteFly()],
+      ['musicbox', 'Music box', () => m.musicBox()],
+      ['chime', 'Wind chime', () => m.chime()],
+      ['fireflies', 'Fireflies', () => m.fireflies()],
+      ['sunlamp', 'Sun lamp', () => m.sunLamp()],
+    ];
+    const box = document.createElement('div');
+    box.className = 'wp-card toybox';
+    box.innerHTML = `<div class="grid">${toys.map(([id, name]) => `<button class="toy hit" data-toy="${id}">${icon(id, 30)}<span>${name}</span></button>`).join('')}</div>
+      <button class="wp-btn small cream hit" data-a="close">${icon('close', 18)} Close</button>`;
+    $('screen').innerHTML = '';
+    $('screen').appendChild(box);
+    $('tray').style.visibility = 'hidden';
+    const close = () => { box.remove(); $('tray').style.visibility = ''; };
+    box.querySelectorAll<HTMLElement>('[data-toy]').forEach((b) => b.addEventListener('click', () => {
+      this.audio.play('ui.tap');
+      toys.find((t) => t[0] === b.dataset.toy)?.[2]();
+      close();
+    }));
+    this.on(box, { close: () => { this.audio.play('ui.tap'); close(); } });
   }
 
   /** Dress-up in the Meadow: pick something she owns, then tap Dandelings to put it on (tap again: off). */
@@ -1055,12 +1075,80 @@ class App {
         <img src="${u}" alt="">
         <div class="row">
           <button class="wp-btn coral hit" data-a="del">${icon('close', 22)} Delete</button>
+          <button class="wp-btn blossom hit" data-a="decor">${icon('heart', 22)} Decorate</button>
           <button class="wp-btn hit" data-a="back">${icon('back', 22)} Back</button>
         </div>
       </div>`;
     this.on($('cards'), {
+      decor: () => this.decorCard(i),
       back: () => this.albumCard(),
       del: () => { list.splice(i, 1); savePhotos(this.store, list); this.albumCard(); },
+    });
+  }
+
+  /** Decorate a photo: a frame round it, stickers where you tap; saved as a new photo (the first stays as it was). */
+  decorCard(i: number): void {
+    const u = loadPhotos(this.store)[i];
+    if (!u) return;
+    let frame = 'none';
+    let pick = STICKERS[0];
+    const placed: Placed[] = [];
+    $('cards').innerHTML = `
+      <div class="scrim hit"></div>
+      <div class="wp-card card decor">
+        <canvas id="decorC"></canvas>
+        <div class="frames">${FRAMES.map((f) => `<button class="fr hit ${f === frame ? 'on' : ''}" data-f="${f}" aria-label="${f} frame"><img src="${frameSwatch(f)}" alt=""></button>`).join('')}</div>
+        <div class="stk">${STICKERS.map((k) => `<button class="st hit ${k === pick ? 'on' : ''}" data-k="${k}" aria-label="${k} sticker"><img src="${stickerCanvas(k, 64).toDataURL()}" alt=""></button>`).join('')}</div>
+        <p class="hint">Pick a sticker, then tap the photo</p>
+        <div class="row">
+          <button class="wp-btn cream small hit" data-a="undo">${icon('retry', 18)} Undo</button>
+          <button class="wp-btn clover small hit" data-a="save">${icon('check', 18)} Save</button>
+          <button class="wp-btn small hit" data-a="back">${icon('back', 18)} Back</button>
+        </div>
+      </div>`;
+    const card = $('cards');
+    const cv = $('decorC') as HTMLCanvasElement;
+    const img = new Image();
+    const draw = () => {
+      if (!img.naturalWidth) return;
+      const c = decorate(img, frame, placed);
+      cv.width = c.width;
+      cv.height = c.height;
+      cv.getContext('2d')!.drawImage(c, 0, 0);
+    };
+    img.onload = draw;
+    img.src = u;
+    card.querySelectorAll<HTMLElement>('[data-f]').forEach((b) => b.addEventListener('click', () => {
+      frame = b.dataset.f!;
+      card.querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('on', x === b));
+      this.audio.play('ui.tap');
+      draw();
+    }));
+    card.querySelectorAll<HTMLElement>('[data-k]').forEach((b) => b.addEventListener('click', () => {
+      pick = b.dataset.k!;
+      card.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('on', x === b));
+      this.audio.play('ui.tap');
+    }));
+    cv.addEventListener('click', (e) => {
+      const r = cv.getBoundingClientRect();
+      const band = frame === 'none' ? 0 : BAND;
+      placed.push({ k: pick, x: ((e.clientX - r.left) / r.width) * cv.width - band, y: ((e.clientY - r.top) / r.height) * cv.height - band, s: 110, r: (Math.random() - 0.5) * 0.5 });
+      this.audio.play('sfx.pet', { semi: 5 });
+      this.haptics.pulse(8);
+      draw();
+    });
+    this.on(card, {
+      undo: () => { placed.pop(); draw(); this.audio.play('ui.tap'); },
+      save: () => {
+        if (!placed.length && frame === 'none') { this.photoCard(i); return; }
+        const list = loadPhotos(this.store);
+        list.unshift(decorate(img, frame, placed).toDataURL('image/jpeg', 0.82));
+        savePhotos(this.store, list);
+        this.audio.play('ui.star', { semi: 7 });
+        this.toast('Saved as a new photo');
+        this.photoCard(0);
+      },
+      back: () => this.photoCard(i),
     });
   }
 

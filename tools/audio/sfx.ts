@@ -592,6 +592,21 @@ export const SFX: Recipe[] = [
       return reverb(out, 0.32, 1.1, 0.4);
     },
   },
+  // ---- the Meadow's wind chime: struck tubes (free-free bar modes) on a pentatonic scale ----
+  {
+    id: 'sfx.chime', bus: 'sfx', count: 2, db: -22,
+    render(v) {
+      const out = buf(5);
+      const r = rng(41 + v * 7);
+      const notes = [0, 2, 4, 7, 9, 12, 14, 16];
+      for (let k = 0; k < 10; k++) {
+        const at = k * 0.24 + r() * 0.2;
+        const f = semis(880, notes[Math.floor(r() * notes.length)]);
+        modal(out, f, [[1, 1, 1.6], [2.76, 0.38, 0.8], [5.4, 0.14, 0.35], [8.93, 0.05, 0.18]], at, (0.26 + r() * 0.2) * (1 - k * 0.05), 0.001);
+      }
+      return reverb(out, 0.38, 1.3, 0.35);
+    },
+  },
   // ---- interface ----
   {
     id: 'ui.tap', bus: 'ui', count: 3, db: -27, poly: 3, gapMs: 30,

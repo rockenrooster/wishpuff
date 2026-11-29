@@ -2,16 +2,15 @@
  * The Meadow (PLAN.md section 13): no goal, just Puff and every Dandeling the player has planted, growing in real
  * time (sprout, bud, bloom, puff, then bud again: dandelions come back from the root). Tap one and it giggles; rain
  * waters them all; the song makes the whole meadow sing; a breeze lifts seeds from the puffs (Wishes); night brings
- * fireflies and sleepy faces. Drag to look along the hill.
+ * fireflies and sleepy faces. Drag to look along the hill. The toy box: pinwheel, bubbles, butterflies, kite, music
+ * box, wind chime, firefly jar, sun lamp (and a rainbow after rain); the props are in src/assets/art/toys.ts.
  */
 import * as THREE from 'three';
 import { EYES, MOUTH, STAGE, createDandelions, type DandelionField } from '../assets/art/puff.ts';
 import { SHAPE, createVfx, type Vfx } from '../assets/art/vfx.ts';
 import { makeActor, type Actor } from '../assets/art/actors.ts';
 import { GLASSES, buildGlasses, buildHat } from '../assets/art/wardrobe.ts';
-import { Builder, M, PAT, paintMaterial } from '../assets/art/kit.ts';
-import { GLSL_HEAD_FS, GLSL_HEAD_VS } from '../assets/art/lighting.ts';
-import type { Look } from '../assets/art/look.ts';
+import { buildChime, buildFireflyJar, buildKite, buildMusicBox, buildPinwheel, buildRainbow, buildSunLamp } from '../assets/art/toys.ts';
 import type { AudioEngine, Haptics } from './audio.ts';
 import type { Save } from './save.ts';
 import type { Stage } from './stage.ts';
@@ -31,83 +30,6 @@ export function stageOf(bornMs: number, now: number): number {
 interface Bounce { i: number; t: number }
 
 const UP = new THREE.Vector3(0, 1, 0);
-
-/** a heart kite with a tail of bows and its string (a unit-long rod scaled to length) */
-function buildKite(look: Look): { g: THREE.Mesh; bows: THREE.Mesh[]; line: THREE.Mesh } {
-  const heart = new THREE.Shape();
-  for (let k = 0; k <= 40; k++) {
-    const t = (k / 40) * Math.PI * 2;
-    const x = Math.pow(Math.sin(t), 3) * 0.55, y = ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16) * 0.55 + 0.08;
-    if (k === 0) heart.moveTo(x, y); else heart.lineTo(x, y);
-  }
-  const b = new Builder();
-  b.add(new THREE.ExtrudeGeometry(heart, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 1 }), { color: 0xff8fc0, color2: 0xffffff, pat: PAT.cloth, p1: 2, glow: 0.12 }, M.at(0, 0, -0.015));
-  b.add(new THREE.CylinderGeometry(0.012, 0.012, 0.95, 5), { color: 0xc8a070, pat: PAT.wood }, M.at(0, -0.05, -0.04));
-  b.add(new THREE.CylinderGeometry(0.012, 0.012, 1.0, 5), { color: 0xc8a070, pat: PAT.wood }, M.at(0, 0.12, -0.04, 0, 0, Math.PI / 2));
-  const g = new THREE.Mesh(b.geometry(), paintMaterial(look));
-  g.frustumCulled = false;
-  const bows: THREE.Mesh[] = [];
-  for (let k = 0; k < 6; k++) {
-    const bb = new Builder();
-    for (const s of [-1, 1]) bb.add(new THREE.ConeGeometry(0.06, 0.12, 8), { color: [0xffd84a, 0x7ec4ff, 0xb79cf2][k % 3], pat: PAT.cloth }, M.at(s * 0.06, 0, 0, 0, 0, s * Math.PI / 2));
-    const m = new THREE.Mesh(bb.geometry(), paintMaterial(look));
-    m.frustumCulled = false;
-    bows.push(m);
-  }
-  const line = new THREE.Mesh(new Builder().add(new THREE.CylinderGeometry(0.008, 0.008, 1, 4), { color: 0xfffaf0 }).geometry(), paintMaterial(look));
-  line.frustumCulled = false;
-  return { g, bows, line };
-}
-
-/** a little music box on a stone: its lid opens, the crank turns */
-function buildMusicBox(look: Look): { g: THREE.Group; lid: THREE.Mesh; crank: THREE.Mesh } {
-  const g = new THREE.Group();
-  const b = new Builder();
-  b.add(new THREE.CylinderGeometry(0.34, 0.4, 0.3, 12), { color: 0xb8b0a4, pat: PAT.stone }, M.at(0, 0.15, 0));
-  b.add(new THREE.BoxGeometry(0.46, 0.24, 0.32), { color: 0xffa8c4, color2: 0xfff2e0, pat: PAT.paint }, M.at(0, 0.42, 0));
-  b.add(new THREE.BoxGeometry(0.48, 0.03, 0.34), { color: 0xffd23a, pat: PAT.metal, gloss: 0.8 }, M.at(0, 0.31, 0));
-  b.add(new THREE.BoxGeometry(0.4, 0.02, 0.26), { color: 0xd8c070, pat: PAT.metal, gloss: 0.8 }, M.at(0, 0.545, 0));
-  // the tiny dancer inside: a dandelion seed on a pin
-  b.add(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 4), { color: 0xffffff }, M.at(0, 0.61, 0));
-  b.add(new THREE.SphereGeometry(0.035, 8, 6), { color: 0xfff8e8, glow: 0.4 }, M.at(0, 0.68, 0));
-  const body = new THREE.Mesh(b.geometry(), paintMaterial(look));
-  body.frustumCulled = false;
-  const lb = new Builder();
-  lb.add(new THREE.BoxGeometry(0.48, 0.05, 0.34), { color: 0xffa8c4, color2: 0xfff2e0, pat: PAT.paint }, M.at(0, 0.025, 0.17));
-  lb.add(new THREE.SphereGeometry(0.04, 8, 6), { color: 0xffd23a, pat: PAT.metal, gloss: 0.8 }, M.at(0, 0.06, 0.17));
-  const lid = new THREE.Mesh(lb.geometry(), paintMaterial(look));
-  lid.position.set(0, 0.54, -0.17);
-  lid.frustumCulled = false;
-  const cb = new Builder();
-  cb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 5), { color: 0xffd23a, pat: PAT.metal }, M.at(0.04, 0, 0, 0, 0, Math.PI / 2));
-  cb.add(new THREE.BoxGeometry(0.02, 0.1, 0.02), { color: 0xffd23a, pat: PAT.metal }, M.at(0.08, 0.04, 0));
-  cb.add(new THREE.SphereGeometry(0.025, 8, 6), { color: 0xfff2e0 }, M.at(0.1, 0.09, 0));
-  const crank = new THREE.Mesh(cb.geometry(), paintMaterial(look));
-  crank.position.set(0.23, 0.42, 0);
-  crank.frustumCulled = false;
-  g.add(body, lid, crank);
-  return { g, lid, crank };
-}
-
-const RAINBOW_VS = /* glsl */ `${GLSL_HEAD_VS}
-in vec3 position;
-out vec2 vP;
-void main(){ vP = position.xy; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`;
-const RAINBOW_FS = /* glsl */ `${GLSL_HEAD_FS}
-uniform float uA;
-in vec2 vP;
-void main(){
-  float r = (length(vP) - 6.6) / 1.4;                      // 0 inner (violet) .. 1 outer (red)
-  vec3 hue = clamp(abs(mod((1.0 - r) * 0.8 * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
-  vec3 col = mix(vec3(1.0), hue, 0.75);
-  float a = smoothstep(0.0, 0.15, r) * smoothstep(1.0, 0.85, r) * smoothstep(0.0, 2.5, vP.y) * uA;
-  if (a < 0.003) discard;
-#ifdef DIRECT_OUT
-  fragColor = vec4(col, a);
-#else
-  fragColor = vec4(pow(col, vec3(2.2)) * 1.25, a);
-#endif
-}`;
 
 export class Meadow {
   field: DandelionField;
@@ -141,6 +63,14 @@ export class Meadow {
   private noteT = 0;
   private kv = new THREE.Vector3();
   private kw = new THREE.Vector3();
+  private pin: { g: THREE.Group; wheel: THREE.Mesh } | null = null;
+  private pinT = 0;
+  private chimeP: { g: THREE.Group; tubes: THREE.Group[] } | null = null;
+  private chimeT = 0;
+  private jar: { g: THREE.Group; lid: THREE.Mesh } | null = null;
+  private jarT = 0;
+  private lamp: { g: THREE.Group; bulb: THREE.Vector3 } | null = null;
+  private lampT = 0;
   onToast: (s: string) => void = () => {};
   /** a long press on a Dandeling: name it (the index into the drawn plants) */
   onName: (i: number) => void = () => {};
@@ -321,13 +251,66 @@ export class Meadow {
     this.audio.duck(-14, 0.5, 1.5, 8.5);
     this.stage.anim.play('sing');
   }
+  /** a pinwheel: it whirls up a breeze that lifts a few seeds from the puffs (Wishes) */
+  pinwheel(): void {
+    if (this.pinT > 0) return;
+    if (!this.pin) {
+      this.pin = buildPinwheel(this.stage.look);
+      this.pin.g.position.set(1.1, 0, 1.0);
+      this.stage.scene.add(this.pin.g);
+    }
+    this.pin.g.visible = true;
+    this.pinT = 6;
+    this.audio.play('sfx.whoosh.small');
+  }
+  /** a wind chime: soft notes, a gentle sway; everyone closes their eyes and listens */
+  chime(): void {
+    if (this.chimeT > 0) return;
+    if (!this.chimeP) {
+      this.chimeP = buildChime(this.stage.look);
+      this.chimeP.g.position.set(1.45, 0, 0.15);
+      this.stage.scene.add(this.chimeP.g);
+    }
+    this.chimeP.g.visible = true;
+    this.chimeT = 6;
+    this.audio.play('sfx.chime');
+    this.audio.duck(-6, 0.4, 1.5, 4);
+  }
+  /** a jar of fireflies: they spiral out and dance round the hill, brighter at night */
+  fireflies(): void {
+    if (this.jarT > 0) return;
+    if (!this.jar) {
+      this.jar = buildFireflyJar(this.stage.look);
+      this.jar.g.position.set(-0.6, 0, 1.45);
+      this.stage.scene.add(this.jar.g);
+    }
+    this.jar.g.visible = true;
+    this.jarT = 14;
+    this.audio.play('sfx.jar.up');
+    this.audio.play('sfx.seed.pip', { delay: 0.3 });
+    this.audio.play('vox.ooh', { delay: 0.9 });
+  }
+  /** a sun lamp: a warm glow; the whole meadow sunbathes */
+  sunLamp(): void {
+    if (this.lampT > 0) return;
+    if (!this.lamp) {
+      this.lamp = buildSunLamp(this.stage.look);
+      this.lamp.g.position.set(-1.35, 0, 0.3);
+      this.lamp.g.rotation.y = Math.PI;
+      this.stage.scene.add(this.lamp.g);
+      this.lamp.g.updateMatrixWorld(true);
+    }
+    this.lamp.g.visible = true;
+    this.lampT = 9;
+    this.audio.play('sfx.lantern.on');
+    this.audio.play('vox.ahh', { delay: 0.8 });
+    this.stage.anim.play('sunbathe');
+  }
+
   /** after rain: a rainbow over the far hill, as wide as the view */
   private startRainbow(): void {
     if (!this.rainbow) {
-      const geo = new THREE.RingGeometry(6.6, 8, 96, 1, 0, Math.PI);
-      const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: RAINBOW_VS, fragmentShader: RAINBOW_FS, uniforms: { uA: { value: 0 } }, defines: { ...this.stage.look.defines }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-      this.rainbow = new THREE.Mesh(geo, mat);
-      this.rainbow.frustumCulled = false;
+      this.rainbow = buildRainbow(this.stage.look);
       this.stage.scene.add(this.rainbow);
     }
     // fit it under the top of the view, 29 units away (the camera looks 0.36 rad down)
@@ -464,6 +447,12 @@ export class Meadow {
       // the kite and the rainbow: everyone looks up
       if (this.kiteT > 0) { d.lookX = THREE.MathUtils.clamp((this.kiteX - d.x) * 0.35, -1, 1); d.lookY = 0.9; d.rx = -0.4; }
       if (this.rainbowT > 0 && this.rainbowT < 10) { d.lookY = 1; d.rx = -0.45; d.eyes = EYES.wide; }
+      // the chime: eyes shut, a slow sway, a little smile
+      if (this.chimeT > 0.5) { d.eyes = EYES.happy; d.bendX += Math.sin(time * 1.6 + ph) * 0.1; d.blush = 0.8; }
+      // fireflies: wide eyes following them about
+      if (this.jarT > 1 && this.jarT < 13) { d.eyes = EYES.wide; d.lookX = Math.sin(time * 1.3 + ph) * 0.9; d.lookY = 0.3 + Math.sin(time * 0.9 + ph) * 0.4; d.mouth = MOUTH.oh; d.mouthOpen = 0.2; }
+      // the sun lamp: faces up, eyes shut, rosy
+      if (this.lampT > 0.6) { d.rx = -0.5; d.lookY = 1; d.eyes = EYES.happy; d.mouth = MOUTH.smile; d.blush = 1; d.aLift = d.bLift = 0.2; }
     }
     // butterflies: fly to a Dandeling's head, rest a while, then pick another
     const hv = this.hv;
@@ -580,6 +569,60 @@ export class Meadow {
         }
       } else if (bx.g.visible && open === 0) bx.g.visible = false;
     }
+    // the pinwheel: whirls up, the breeze comes, it slows and goes
+    if (this.pin) {
+      const was = this.pinT;
+      this.pinT = Math.max(0, this.pinT - dt);
+      if (was > 5.2 && this.pinT <= 5.2) this.breeze();
+      const spin = this.pinT > 0 ? 3 + 22 * Math.min(1, (6 - this.pinT) / 0.8) * Math.min(1, this.pinT / 2.5) : 0;
+      this.pin.wheel.rotation.z -= spin * dt;
+      this.pin.g.visible = this.pinT > 0;
+    }
+    // the chime: the tubes swing (each its own way), sparkles drift off them
+    if (this.chimeP) {
+      this.chimeT = Math.max(0, this.chimeT - dt);
+      const env = Math.min(1, this.chimeT / 2);
+      this.chimeP.tubes.forEach((p, i) => { p.rotation.z = Math.sin(time * 3.1 + i * 1.7) * 0.3 * env; p.rotation.x = Math.cos(time * 2.6 + i * 2.3) * 0.22 * env; });
+      if (this.chimeT > 1 && Math.random() < dt * 5) this.vfx.put(SHAPE.spark, 1.01 + (Math.random() - 0.5) * 0.3, 1.45 + Math.random() * 0.2, 0.15, (Math.random() - 0.5) * 0.3, 0.3, 0, 1.2, 0xfff0c0, 1.6, 0.05);
+      this.chimeP.g.visible = this.chimeT > 0;
+    }
+    // the fireflies: out of the jar in a spiral, dancing about, then home again
+    if (this.jar) {
+      const j = this.jar;
+      this.jarT = Math.max(0, this.jarT - dt);
+      const t = 14 - this.jarT;
+      const open = Math.min(1, t / 0.6) * Math.min(1, this.jarT / 0.8);
+      j.lid.position.set(0.12 * open, 0.52 + 0.1 * open, 0);
+      j.lid.rotation.z = -0.9 * open;
+      if (this.jarT > 0) {
+        const glow = this.night ? 3 : 2.6;
+        for (let i = 0; i < 26; i++) {
+          const age = t - i * 0.14;
+          if (age < 0) continue;
+          const home = Math.min(1, this.jarT / 2.5);
+          const ph = i * 2.39996;
+          const r = Math.min(3.2, age * 0.9) * home;
+          const a = ph + age * (0.5 + (i % 5) * 0.08);
+          const x = -0.6 + Math.cos(a) * r * 1.2;
+          const y = 0.5 + (Math.min(2, age * 0.5) + Math.sin(age * 1.7 + ph) * 0.3) * home;
+          const z = 1.45 - Math.abs(Math.sin(a)) * r - 0.3 * home;
+          const tw = 0.6 + 0.4 * Math.sin(time * 7 + ph);
+          this.vfx.put(SHAPE.glow, x, y, z, 0, 0, 0, 0.09, 0xd8ff80, glow * tw, 0.085);
+        }
+      }
+      j.g.visible = this.jarT > 0;
+    }
+    // the sun lamp: a warm glow at the bulb, golden motes drifting down onto the hill
+    if (this.lamp) {
+      this.lampT = Math.max(0, this.lampT - dt);
+      if (this.lampT > 0) {
+        this.kv.copy(this.lamp.bulb).applyMatrix4(this.lamp.g.matrixWorld);
+        const on = Math.min(1, (9 - this.lampT) / 0.6) * Math.min(1, this.lampT / 1.2);
+        this.vfx.put(SHAPE.glow, this.kv.x, this.kv.y, this.kv.z, 0, 0, 0, 0.09, 0xffd890, 2.0 * on, 0.5);
+        if (Math.random() < dt * 14 * on) this.vfx.put(SHAPE.glow, this.kv.x + 0.1 + Math.random() * 0.4, this.kv.y - 0.1, this.kv.z + (Math.random() - 0.5) * 0.6, 0.35 + Math.random() * 0.4, -0.45, (Math.random() - 0.5) * 0.3, 2.2, 0xffe0a0, 1.8, 0.04);
+      }
+      this.lamp.g.visible = this.lampT > 0;
+    }
   }
 
   dispose(): void {
@@ -589,7 +632,11 @@ export class Meadow {
     for (const m of this.wearCache.values()) m?.geometry.dispose();
     if (this.kite) { this.stage.scene.remove(this.kite.g, this.kite.line, ...this.kite.bows); this.kite.g.geometry.dispose(); this.kite.line.geometry.dispose(); for (const b of this.kite.bows) b.geometry.dispose(); }
     if (this.rainbow) { this.stage.scene.remove(this.rainbow); this.rainbow.geometry.dispose(); (this.rainbow.material as THREE.Material).dispose(); }
-    if (this.box) { this.stage.scene.remove(this.box.g); this.box.g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
+    for (const g of [this.box?.g, this.pin?.g, this.chimeP?.g, this.jar?.g, this.lamp?.g]) {
+      if (!g) continue;
+      this.stage.scene.remove(g);
+      g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    }
     this.stage.scene.remove(this.field.object3d);
     this.field.dispose();
     this.stage.scene.remove(this.vfx.object3d);

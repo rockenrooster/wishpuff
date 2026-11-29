@@ -1,0 +1,9 @@
+{
+  "appId": "dev.wishpuff.game",
+  "appName": "Wishpuff",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#fff4d6",
+    "allowMixedContent": false
+  }
+}

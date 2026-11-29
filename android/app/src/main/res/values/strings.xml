@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Wishpuff</string>
+    <string name="title_activity_main">Wishpuff</string>
+    <string name="package_name">dev.wishpuff.game</string>
+    <string name="custom_url_scheme">dev.wishpuff.game</string>
+</resources>

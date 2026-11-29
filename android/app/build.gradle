@@ -1,0 +1,87 @@
+apply plugin: 'com.android.application'
+
+// The GitHub release's build number (the workflow's WP_BUILD_NUMBER: the public repository's commit count; the updater
+// compares it with the latest release's, docs/RELEASE_PIPELINE.md); 0 for a build made on the PC, which never asks.
+def wpBuildNumber = (providers.environmentVariable('WP_BUILD_NUMBER').orNull ?: '0') as int
+// The release key, when the workflow's secrets (or a local run) name one; else the debug key.
+def wpKeystore = providers.environmentVariable('WP_KEYSTORE').orNull
+
+android {
+    namespace "dev.wishpuff.game"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "dev.wishpuff.game"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // GitHub builds number themselves: Android and the in-app updater know "newer" by it. Builds made on the PC stay
+        // at 1 and never ask GitHub.
+        versionCode(wpBuildNumber > 0 ? wpBuildNumber : 1)
+        versionName "0.1.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (wpKeystore) {
+            release {
+                storeFile file(wpKeystore)
+                storePassword providers.environmentVariable('WP_KEYSTORE_PASSWORD').orNull
+                keyAlias providers.environmentVariable('WP_KEY_ALIAS').orNull
+                keyPassword providers.environmentVariable('WP_KEY_PASSWORD').orNull
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            // dev.wishpuff.game.dev: a debug build installs next to a release build
+            applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
+        }
+        // signed with the release key WP_KEYSTORE names (the GitHub workflow's secrets), else the debug key
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            signingConfig wpKeystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    sourceSets {
+        // a GitHub release (built with a build number) adds the in-app updater's permission and receiver
+        if (wpBuildNumber > 0) {
+            release {
+                manifest.srcFile 'src/github/AndroidManifest.xml'
+            }
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

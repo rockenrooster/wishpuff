@@ -1,0 +1,29 @@
+{
+  "name": "wishpuff",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "audio": "node tools/audio/bake.ts",
+    "days": "node tools/daycheck.ts",
+    "apk": "build-apk.cmd"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/app": "^6.0.3",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/haptics": "^6.0.3",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.4",
+    "@types/node": "^24.19.4",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}

@@ -1,0 +1,153 @@
+/**
+ * The stage: the three.js scene of a Day (and the title): the world's set, the sky, Puff in her pot, flying seeds,
+ * effects. It shows the sim's state and never decides anything (TECH.md section 2).
+ */
+import * as THREE from 'three';
+import { WORLD_LIGHT, applyRig, rigAt, sunDir, type Rig, type Tier } from '../assets/art/lighting.ts';
+import { createLook, type Look } from '../assets/art/look.ts';
+import { createDandelions, createFlyingSeeds, type DandelionField, type FlyingSeeds } from '../assets/art/puff.ts';
+import { POT, SETS, buildPot, type WorldSet } from '../assets/art/sets.ts';
+import { createSky, type Sky } from '../assets/art/sky.ts';
+import { PuffAnimator, applyPose } from './puffAnim.ts';
+
+export class Stage {
+  readonly renderer: THREE.WebGLRenderer;
+  look: Look;
+  tier: Tier;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+  sky: Sky;
+  set: WorldSet | null = null;
+  world = 1;
+  pot: THREE.Mesh | null = null;
+  wet = { value: 0 };
+  puff: DandelionField;
+  flying: FlyingSeeds;
+  anim = new PuffAnimator();
+  /** the Day's clock 0 (dawn) .. 1 (dusk), and how much of night (0..1) */
+  clock = 0.35;
+  night = 0;
+  flash = 0;
+  /** the wind at Puff (x, z) and gustiness */
+  wind = new THREE.Vector3();
+  private rig: Rig = { ...WORLD_LIGHT[0].keys[1] };
+  private key = new THREE.Vector3();
+  private lastKey = new THREE.Vector3();
+  private w = 1;
+  private h = 1;
+  private pr = 1;
+
+  constructor(renderer: THREE.WebGLRenderer, tier: Tier) {
+    this.renderer = renderer;
+    this.tier = tier;
+    this.look = createLook(renderer, tier);
+    this.sky = createSky(this.look);
+    this.puff = createDandelions(this.look, { capacity: 1, seeds: tier === 'low' ? 130 : 170, bristles: tier === 'high' ? 20 : tier === 'mid' ? 16 : 12, hero: true });
+    this.flying = createFlyingSeeds(this.look, 400, tier === 'low' ? 10 : 14);
+    this.build();
+  }
+
+  private build(): void {
+    this.scene.add(this.sky.object3d);
+    this.scene.add(this.puff.object3d);
+    this.scene.add(this.flying.object3d);
+    this.setWorld(1);
+  }
+
+  setWorld(id: number): void {
+    if (this.set) {
+      this.scene.remove(this.set.group);
+      this.set.dispose();
+    }
+    if (this.pot) {
+      this.scene.remove(this.pot);
+      this.look.removeCaster(this.pot);
+      this.pot.geometry.dispose();
+    }
+    this.world = id;
+    const make = SETS[id] ?? SETS[1];
+    this.set = make(this.look);
+    this.scene.add(this.set.group);
+    this.pot = buildPot(this.look, this.wet);
+    this.scene.add(this.pot);
+    const d = this.puff.dandy(0);
+    d.x = 0; d.y = POT.soil; d.z = 0;
+    this.camera.position.copy(this.set.camPos);
+    this.camera.lookAt(this.set.camTarget);
+    this.lastKey.set(0, 0, 0);
+  }
+
+  setTier(tier: Tier): void {
+    if (tier === this.tier) return;
+    this.tier = tier;
+    this.scene.clear();
+    this.puff.dispose();
+    this.flying.dispose();
+    this.sky.dispose();
+    this.set?.dispose();
+    this.set = null;
+    this.look.dispose();
+    this.look = createLook(this.renderer, tier);
+    this.sky = createSky(this.look);
+    this.puff = createDandelions(this.look, { capacity: 1, seeds: tier === 'low' ? 130 : 170, bristles: tier === 'high' ? 20 : tier === 'mid' ? 16 : 12, hero: true });
+    this.flying = createFlyingSeeds(this.look, 400, tier === 'low' ? 10 : 14);
+    this.scene.add(this.sky.object3d, this.puff.object3d, this.flying.object3d);
+    const w = this.world;
+    this.world = 0;
+    this.setWorld(w);
+    this.resize(this.w, this.h, this.pr);
+  }
+
+  resize(w: number, h: number, pixelRatio: number): void {
+    this.w = w; this.h = h; this.pr = pixelRatio;
+    this.look.setSize(w, h, pixelRatio);
+    this.camera.aspect = w / h;
+    // keep the same width of the diorama on any screen: narrower screens get a wider vertical angle
+    const wantW = 3.3;
+    const dist = this.camera.position.distanceTo(this.set?.camTarget ?? new THREE.Vector3());
+    const vfov = 2 * Math.atan(wantW / 2 / this.camera.aspect / dist);
+    this.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vfov), 30, 52);
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Light: the world's rig at the clock, the key following the sun. */
+  private light(): void {
+    const wl = WORLD_LIGHT[(this.world - 1) % WORLD_LIGHT.length];
+    rigAt(wl, this.clock, this.night, this.rig);
+    sunDir(this.clock, this.key, this.world === 5 ? 0.7 : 1);
+    if (this.night > 0) {
+      // the moon: high, from the back right
+      const mk = new THREE.Vector3(0.4, 0.75, -0.55).normalize();
+      this.key.lerp(mk, this.night).normalize();
+    }
+    applyRig(this.look.uniforms, this.rig, this.key, this.flash);
+    this.look.uniforms.uDapple.value = wl.dapple;
+    this.look.fx.bloom = this.rig.bloom;
+    if (this.set && this.lastKey.angleTo(this.key) > 0.03) {
+      this.look.fitShadow(this.set.shadowBounds);
+      this.lastKey.copy(this.key);
+    }
+  }
+
+  frame(time: number, dt: number): void {
+    this.light();
+    this.look.uniforms.uWind.value.copy(this.wind);
+    this.set?.update(time, dt, this.wind);
+    const pose = this.anim.update(dt);
+    const d = this.puff.dandy(0);
+    applyPose(pose, d);
+    // the wind bends her stem (and sways it a little on its own)
+    d.bendX += this.wind.x * 0.18;
+    d.bendZ += this.wind.y * 0.1;
+    this.puff.update(time);
+    this.flying.commit();
+    this.look.render(this.scene, this.camera, time);
+  }
+
+  /** Puff's growth stage, as the field's numbers. */
+  setPuffStage(stage: number, open = 1): void {
+    const d = this.puff.dandy(0);
+    d.stage = stage;
+    d.open = open;
+  }
+}

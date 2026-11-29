@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#fff4d6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Wishpuff</title>
+    <link rel="stylesheet" href="./src/assets/ui/theme.css" />
+    <link rel="stylesheet" href="./src/game/game.css" />
+  </head>
+  <body class="wp">
+    <canvas id="gl"></canvas>
+    <div id="ui">
+      <div id="hud"></div>
+      <div id="tray"></div>
+      <div id="screen"></div>
+      <div id="marks"></div>
+      <div id="bubble"></div>
+      <div id="toast"></div>
+      <div id="cards"></div>
+      <div id="debug"></div>
+    </div>
+    <script type="module" src="./src/game/main.ts"></script>
+  </body>
+</html>

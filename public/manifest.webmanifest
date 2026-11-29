@@ -1,0 +1,15 @@
+{
+  "name": "Wishpuff",
+  "short_name": "Wishpuff",
+  "description": "Care for Puff, the most fragile dandelion in the world.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#fff4d6",
+  "theme_color": "#fff4d6",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

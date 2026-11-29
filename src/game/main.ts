@@ -10,6 +10,7 @@ import { HATS, POTS } from '../assets/art/wardrobe.ts';
 import { AudioEngine, Haptics } from './audio.ts';
 import { Flight, type FlightResult } from './flight.ts';
 import { Meadow } from './meadow.ts';
+import { framePhoto, loadPhotos, savePhotos } from './photos.ts';
 import { TOOL_INFO } from './hud.ts';
 import { Play, type PlayResult } from './play.ts';
 import { freshSave, loadSave, totalStars, writeSave, type Save } from './save.ts';
@@ -29,6 +30,13 @@ interface UpdaterPlugin {
 
 type Screen = 'title' | 'map' | 'intro' | 'day' | 'end' | 'flight' | 'meadow';
 
+/** the critters she meets become friends (PLAN.md section 14) */
+const FRIENDS = [
+  { kind: 'ladybug', name: 'Dot', what: 'ladybug' }, { kind: 'bee', name: 'Bumble', what: 'bee' }, { kind: 'butterfly', name: 'Flutter', what: 'butterfly' },
+  { kind: 'kitten', name: 'Mochi', what: 'kitten' }, { kind: 'bird', name: 'Pip', what: 'sparrow' }, { kind: 'snail', name: 'Shelly', what: 'snail' },
+  { kind: 'frog', name: 'Ribbit', what: 'frog' }, { kind: 'squirrel', name: 'Acorn', what: 'squirrel' }, { kind: 'owl', name: 'Hoot', what: 'owl' },
+  { kind: 'moths', name: 'Lumi', what: 'moth' }, { kind: 'mouse', name: 'Nibbles', what: 'mouse' }, { kind: 'aphids', name: 'Sprout', what: 'aphid (a cheeky one)' },
+];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 export function taskText(t: TaskDef, name: string): string {
@@ -78,6 +86,8 @@ class App {
   wishArmed: { y0: number } | null = null;
   /** seeds planted by the last flight (for its score card) */
   planted = -1;
+  /** a photo is taken right after the next frame is drawn */
+  snapNow = false;
   mapWorld = 1;
   time = 0;
   last = performance.now();
@@ -277,6 +287,7 @@ class App {
     else if (this.play && (this.screen === 'day' || this.screen === 'end')) this.play.update(dt, this.time);
     else this.titleIdle(dt);
     this.stage.frame(this.time, dt);
+    if (this.snapNow) { this.snapNow = false; this.snap(); }
     if (this.debug) $('debug').textContent = `${this.stage.tier} x${this.governor.scale} p90 ${this.governor.p90().toFixed(1)} ms ${this.play ? `t ${this.play.day.t.toFixed(1)} kept ${(this.play.day.kept * 100).toFixed(0)}%` : ''}`;
   }
 
@@ -460,6 +471,35 @@ class App {
     p.onPause = () => this.pauseMenu();
     this.play = p;
     if (d.stage === 'wish') window.setTimeout(() => { if (this.play === p) this.wishButton(d); }, 2500);
+    this.cameraButton();
+  }
+
+  /** the camera button, top right under the counters */
+  cameraButton(): void {
+    const b = document.createElement('button');
+    b.className = 'wp-btn round small cream hit snapbtn';
+    b.setAttribute('aria-label', 'Take a photo');
+    b.innerHTML = icon('camera', 22);
+    b.addEventListener('click', (e) => { e.stopPropagation(); this.snapNow = true; });
+    $('hud').appendChild(b);
+  }
+
+  snap(): void {
+    try {
+      const url = framePhoto(this.canvas, this.save.name);
+      const list = loadPhotos(this.store);
+      list.unshift(url);
+      savePhotos(this.store, list);
+      this.audio.play('ui.star', { semi: 7 });
+      this.haptics.pulse(20);
+      const f = document.createElement('div');
+      f.className = 'flashfx';
+      document.body.appendChild(f);
+      window.setTimeout(() => f.remove(), 500);
+      this.toast('Photo saved to the Album');
+    } catch {
+      this.toast('No photo this time');
+    }
   }
 
   // ---- the Wish (PLAN.md section 12) -------------------------------------------------------------
@@ -509,6 +549,8 @@ class App {
 
   startFlight(d: DayDef, seeds: number): void {
     this.endPlay();
+    $('screen').innerHTML = '';
+    $('cards').innerHTML = '';
     this.setScreen('flight');
     const f = new Flight(this.stage, d.world, seeds, this.audio, this.haptics);
     f.onEnd = (r) => this.flightEnd(d, r);
@@ -595,6 +637,8 @@ class App {
       <button class="wp-btn round tool butter hit" data-m="night" aria-label="Day and night">${icon('lantern', 28)}</button>
     </div>`;
     this.on($('hud'), { home: () => this.showTitle() });
+    this.cameraButton();
+    m.onName = (i) => this.nameDandeling(m, i);
     $('tray').querySelectorAll<HTMLElement>('[data-m]').forEach((b) => b.addEventListener('click', () => {
       this.audio.play('ui.tap');
       const k = b.dataset.m!;
@@ -604,7 +648,29 @@ class App {
       if (k === 'night') m.toggleNight();
     }));
     if (!n) this.toast('Make a wish to plant your first Dandelings here');
-    else this.toast('Tap a Dandeling. Drag to look around.');
+    else this.toast('Tap a Dandeling. Hold one to name it.');
+  }
+
+  nameDandeling(m: Meadow, i: number): void {
+    const p = m.plants()[i];
+    if (!p) return;
+    $('cards').innerHTML = `
+      <div class="scrim hit"></div>
+      <div class="wp-card card name">
+        <h2>Name this Dandeling</h2>
+        <input id="nameIn" class="hit" maxlength="16" value="${esc(p.name ?? '')}" placeholder="Little one" autocomplete="off" />
+        <button class="wp-btn big hit" data-a="ok">${icon('check', 26)} Done</button>
+      </div>`;
+    const inp = $('nameIn') as HTMLInputElement;
+    this.on($('cards'), {
+      ok: () => {
+        const v = inp.value.trim().slice(0, 16);
+        if (v) p.name = v; else delete p.name;
+        this.persist();
+        $('cards').innerHTML = '';
+        if (v) { this.toast(`Hello, ${v}!`); this.audio.play('vox.yay', { semi: 4 }); }
+      },
+    });
   }
 
   pauseMenu(): void {
@@ -648,6 +714,7 @@ class App {
       this.save.days[d.id] = { stars: Math.max(prev?.stars ?? 0, r.stars), best: Math.max(prev?.best ?? 0, r.kept), plays: (prev?.plays ?? 0) + 1 };
     }
     for (const e of d.events) if (!this.save.diary.includes(e.kind)) this.save.diary.push(e.kind);
+    if ((d.tools.includes('ladybug') || d.events.some((e) => e.kind === 'ladyfriend')) && !this.save.diary.includes('ladybug')) this.save.diary.push('ladybug');
     this.save.wishes += r.wishes;
     this.save.stats.caught = (this.save.stats.caught ?? 0) + r.caught;
     this.persist();
@@ -789,12 +856,36 @@ class App {
         <h3>Seasons</h3>${per}
         <h3>Dandelings · ${plants.length}</h3>
         <div class="swatches">${names.map((n, i) => `<span class="sw ${colours.has(i) ? 'got' : ''}" title="${n}" style="background:${colours.has(i) ? swatch[i] : '#eadfcd'}"></span>`).join('')}</div>
+        <h3>Friends · ${FRIENDS.filter((f) => this.save.diary.includes(f.kind)).length}/${FRIENDS.length}</h3>
+        <div class="friends">${FRIENDS.map((f) => `<span class="fr ${this.save.diary.includes(f.kind) ? 'got' : ''}">${this.save.diary.includes(f.kind) ? `<b>${esc(f.name)}</b> the ${esc(f.what)}` : '?'}</span>`).join('')}</div>
         <h3>Wishes made</h3><ul class="wl">${wishes}</ul>
-        <h3>Weather diary · ${this.save.diary.length}/40</h3>
+        <h3>Photos · ${loadPhotos(this.store).length}</h3>
+        <div class="photos">${loadPhotos(this.store).map((u, i) => `<img class="ph hit" data-p="${i}" src="${u}" alt="">`).join('') || '<span class="small">Tap the camera in a Day or the Meadow.</span>'}</div>
+        <h3>Things met · ${this.save.diary.length}</h3>
         <p class="small">Seeds caught: ${this.save.stats.caught ?? 0} · Storm Watch best: ${Math.floor(this.save.storm.best / 60)}:${String(this.save.storm.best % 60).padStart(2, '0')}</p>
         <button class="wp-btn hit" data-a="close">${icon('check', 22)} Close</button>
       </div>`;
     this.on($('cards'), { close: () => { $('cards').innerHTML = ''; } });
+    $('cards').querySelectorAll<HTMLElement>('[data-p]').forEach((el) => el.addEventListener('click', () => this.photoCard(Number(el.dataset.p))));
+  }
+
+  photoCard(i: number): void {
+    const list = loadPhotos(this.store);
+    const u = list[i];
+    if (!u) return;
+    $('cards').innerHTML = `
+      <div class="scrim hit" data-a="back"></div>
+      <div class="wp-card card photo">
+        <img src="${u}" alt="">
+        <div class="row">
+          <button class="wp-btn coral hit" data-a="del">${icon('close', 22)} Delete</button>
+          <button class="wp-btn hit" data-a="back">${icon('back', 22)} Back</button>
+        </div>
+      </div>`;
+    this.on($('cards'), {
+      back: () => this.albumCard(),
+      del: () => { list.splice(i, 1); savePhotos(this.store, list); this.albumCard(); },
+    });
   }
 
   settingsCard(back?: () => void): void {

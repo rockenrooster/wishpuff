@@ -438,6 +438,13 @@ export class Play {
 
   private onAct(e: SimEvent): void {
     const k = e.kind!;
+    if (k === 'ladyfriend') {
+      // Dot flies in to say hello, and away again
+      this.dot.on = true; this.dot.t = 0; this.dot.target = -1;
+      this.sound('sfx.ladybug');
+      this.hud.say(`Hi! I'm Dot. I'll help you look after her. Keep her watered and happy!`, 5000);
+      return;
+    }
     const pan = (e.side ?? 0) * 0.7;
     if (k === 'gust' || k === 'swirl') { this.sound('sfx.gust', { pan }); this.haptics.pulse(25); }
     if (k === 'butterfly') this.sound('sfx.flutter');
@@ -545,13 +552,14 @@ export class Play {
     if (d.hands.side) this.handsSide = d.hands.side;
     const s = this.handsSide;
     const tremble = d.hands.tired ? Math.sin(time * 40) * 0.02 : 0;
-    for (const [key, dy, rot] of [['mittenA', -0.35, 0.35], ['mittenB', 0.35, -0.35]] as const) {
+    // two mittens in a "( )" round her on that side, fingers pointing in at her head, sleeves out to the edge
+    for (const [key, dy, ang] of [['mittenA', 0.45, 2.05], ['mittenB', -0.4, 1.1]] as const) {
       const a = P[key];
       a.group.visible = this.handsK > 0.02;
       const x = head.x + s * (0.98 + (1 - this.handsK) * 2.2);
-      a.group.position.set(x + tremble, head.y + dy, 0.15);
-      a.group.rotation.set(0, -s * 0.9, s * (0.45 + rot * 0.3) + (key === 'mittenB' ? s * 0.25 : -s * 0.1));
-      a.group.scale.setScalar(0.85);
+      a.group.position.set(x + tremble, head.y + dy, 0.2);
+      a.group.rotation.set(0, s * 0.35, s * ang);
+      a.group.scale.setScalar(0.9);
     }
     // the watering can
     const can = P.can;
@@ -612,6 +620,7 @@ export class Play {
       dot.t += dt;
       const th = d.threats.find((t) => t.id === dot.target);
       if (th && th.phase !== 'done') { dot.tx = th.x; dot.ty = th.y + 0.06; }
+      else if (dot.target < 0 && dot.t < 4.5) { dot.tx = this.day.head.x - 0.75 + Math.sin(time * 1.5) * 0.15; dot.ty = this.day.head.y + 0.55 + Math.sin(time * 2.3) * 0.1; }
       else if (dot.t > 0.3) { dot.tx = -3.5; dot.ty = 4.5; if (dot.x < -3.2) dot.on = false; }
       dot.x += (dot.tx - dot.x) * Math.min(1, dt * 3.5);
       dot.y += (dot.ty - dot.y) * Math.min(1, dt * 3.5);
@@ -732,7 +741,7 @@ export class Play {
       }
       case 'kitten': {
         // Mochi peeks over the edge of the sill on her side, then swats
-        const x = d.potX + th.side * 1.75;
+        const x = d.potX + th.side * 1.38;
         const peek = th.phase === 'warn' ? Math.min(1, th.t / 0.6) : th.phase === 'act' ? 1 : 0;
         g.position.set(x, -0.35 + peek * 0.55 + Math.sin(time * 5) * 0.02, 0.9);
         g.rotation.set(0, -th.side * 0.5, Math.sin(time * 3) * 0.08);

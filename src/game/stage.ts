@@ -164,7 +164,8 @@ export class Stage {
 
   frame(time: number, dt: number): void {
     this.light();
-    this.look.uniforms.uWind.value.copy(this.wind);
+    // the sky is always round the camera (the flight climbs far above the diorama)
+    this.sky.object3d.position.copy(this.camera.position);
     this.set?.update(time, dt, this.wind);
     const pose = this.anim.update(dt);
     const d = this.puff.dandy(0);

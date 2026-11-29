@@ -22,11 +22,11 @@ const T = (kind: TaskDef['kind'], n?: number): TaskDef => (n === undefined ? { k
 
 const W1: Spec[] = [
   { name: 'Hello, Puff', story: 'A tiny sprout on a sunny windowsill. She is thirsty!', stage: 'sprout', seconds: 70, start: { water: 30 }, drain: { water: 1.1, sun: 0.5, food: 0.05, joy: 1 },
-    tools: ['water'], events: [E(20, 'ladyfriend')], tasks: [T('water', 2)], tip: 'Hold the watering can over her pot to give her a drink.' },
+    tools: ['water'], events: [E(20, 'ladyfriend')], tasks: [T('water', 2)], tip: 'Tap the watering can below, then press and hold over her pot to give her a drink.' },
   { name: 'Little Leaves', story: 'The sunbeam creeps along the sill. Keep her in the light.', stage: 'sprout', seconds: 75, beam: true, start: { sun: 40 },
     tools: ['water'], events: [], tasks: [T('sun', 55)], tip: 'Drag her pot along the sill to follow the sunbeam.' },
   { name: 'A Tiny Bud', story: 'A bud! She is hungry for something good.', stage: 'bud', seconds: 80, start: { food: 30 },
-    tools: ['water', 'food'], events: [], tasks: [T('feed'), T('pet', 4)], tip: 'Stroke her head slowly to pet her. Slowly!' },
+    tools: ['water', 'food'], events: [], tasks: [T('feed'), T('pet', 4)], tip: 'Stroke her head slowly to pet her. Slowly! Then tap the compost tea for a snack.' },
   { name: 'First Bloom', story: 'Her first sunny mane, and the bugs have noticed.', stage: 'bloom', seconds: 85,
     tools: ['water', 'food'], events: [E(14, 'fly', { side: -1 }), E(34, 'aphids', { n: 3 }), E(60, 'fly', { side: 1 })], tasks: [T('shoo', 3)], tip: 'Tap a bug to flick it away.' },
   { name: 'Sunny Mane', story: 'A butterfly wants to say hello. Let her land!', stage: 'bloom', seconds: 90, beam: true,

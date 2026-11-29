@@ -169,3 +169,16 @@ body.left-handed #tray .tools { flex-direction: row-reverse; }
 .wl li { display: flex; align-items: center; gap: 0.3em; }
 .card .small { font-size: 0.75em; opacity: 0.8; }
 .title .wp-btn.small { font-size: calc(var(--wp-unit) * 0.8); }
+
+.friends { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25em 0.6em; font-size: 0.72em; }
+.fr { opacity: 0.45; }
+.fr.got { opacity: 1; }
+
+/* ---- photos ---- */
+.snapbtn { position: absolute; right: 10px; top: calc(env(safe-area-inset-top) + 3.6em); }
+.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35em; }
+.photos .ph { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 0.6em; box-shadow: 0 2px 0 #ead8bc; cursor: pointer; }
+.photos .ph:hover { box-shadow: 0 2px 0 #ead8bc, 0 0 0 3px var(--wp-cocoa); }
+.card.photo img { width: 100%; border-radius: 0.8em; }
+.flashfx { position: fixed; inset: 0; background: #fff; pointer-events: none; animation: wp-flash 0.45s ease-out forwards; z-index: 50; }
+@keyframes wp-flash { from { opacity: 0.85; } to { opacity: 0; } }

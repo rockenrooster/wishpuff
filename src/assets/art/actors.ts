@@ -254,10 +254,10 @@ function build(look: Look, kind: string): () => Actor {
     case 'mitten': {
       const b = B();
       const knit = { color: 0xff9eb6, color2: 0xfff2e0, pat: PAT.knit, p1: 7 };
-      b.add(sph(0.24, 22, 16), knit, M.at(0, 0, 0, 0, 0, 0, 0.95, 1.2, 0.55));
-      b.add(new THREE.CapsuleGeometry(0.08, 0.12, 6, 12), knit, M.at(0.2, -0.04, 0.03, 0, 0, -0.7));
-      b.add(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 22), { color: 0xfff2e0, color2: 0xff9eb6, pat: PAT.knit, p1: 18 }, M.at(0, -0.33, 0));
-      b.add(new THREE.CylinderGeometry(0.22, 0.24, 0.6, 22), { color: 0x9ad0f0, color2: 0xffffff, pat: PAT.knit, p1: 4 }, M.at(0, -0.72, 0));
+      b.add(sph(0.27, 22, 16), knit, M.at(0, 0, 0, 0, 0, 0, 1.0, 1.15, 0.6));
+      b.add(new THREE.CapsuleGeometry(0.09, 0.13, 6, 12), knit, M.at(0.22, -0.05, 0.04, 0, 0, -0.75));
+      b.add(new THREE.CylinderGeometry(0.21, 0.21, 0.16, 22), { color: 0xfff2e0, color2: 0xff9eb6, pat: PAT.knit, p1: 18 }, M.at(0, -0.33, 0));
+      b.add(new THREE.CylinderGeometry(0.22, 0.25, 0.32, 22), { color: 0x9ad0f0, color2: 0xffffff, pat: PAT.knit, p1: 4 }, M.at(0, -0.56, 0));
       parts.body = part(look, b, true);
       break;
     }

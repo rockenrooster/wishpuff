@@ -855,7 +855,8 @@ export function createDandelions(look: Look, o: FieldOptions): DandelionField {
   const leafMat = mat(LEAF_VS, LEAF_FS, { side: THREE.DoubleSide });
   add(leafGeo, leafMat);
   const cotBase = leafGeometry(o.hero ? 12 : 6, false, true);
-  add(inst(cotBase, cap * 2, { aLeaf: cotA, aLeaf2: cotB }), leafMat);
+  const cotGeo = inst(cotBase, cap * 2, { aLeaf: cotA, aLeaf2: cotB });
+  add(cotGeo, leafMat);
   // petals and bracts
   const rings = o.hero ? [21, 19, 17, 14] : [14, 12, 10];
   const bracts = o.hero ? 11 : 7;
@@ -910,6 +911,7 @@ export function createDandelions(look: Look, o: FieldOptions): DandelionField {
   const m4 = new THREE.Matrix4(), e = new THREE.Euler(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), tg = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   let dirty = true;
+  let drawn = -1;
   const put = (q: number, a: number, b: number, c: number, w: number) => {
     data[q] = a; data[q + 1] = b; data[q + 2] = c; data[q + 3] = w;
   };
@@ -968,6 +970,11 @@ export function createDandelions(look: Look, o: FieldOptions): DandelionField {
     update(time) {
       void time;
       const n = Math.min(field.count, cap);
+      if (n !== drawn) {
+        drawn = n;
+        headGeo.instanceCount = n; stemGeo.instanceCount = n; leafGeo.instanceCount = n * leavesPer;
+        cotGeo.instanceCount = n * 2; petalGeo.instanceCount = n * perDandy; seedGeo.instanceCount = n * o.seeds;
+      }
       for (let i = 0; i < cap; i++) {
         const d = dandies[i];
         const o4 = i * W * 4;

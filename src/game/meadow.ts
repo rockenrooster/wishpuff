@@ -46,6 +46,8 @@ export class Meadow {
   private v3 = new THREE.Vector3();
   private time = 0;
   onToast: (s: string) => void = () => {};
+  /** a long press on a Dandeling: name it (the index into the drawn plants) */
+  onName: (i: number) => void = () => {};
   onWishes: (n: number) => void = () => {};
 
   constructor(stage: Stage, save: Save, audio: AudioEngine, haptics: Haptics) {
@@ -54,7 +56,8 @@ export class Meadow {
     this.audio = audio;
     this.haptics = haptics;
     const cap = stage.tier === 'low' ? 60 : stage.tier === 'mid' ? 110 : 150;
-    this.field = createDandelions(stage.look, { capacity: cap, seeds: stage.tier === 'low' ? 24 : 36, bristles: stage.tier === 'low' ? 8 : 10, hero: false });
+    // a crowd of heads: fewer seeds each (a far puff reads as a puff with 20 parachutes)
+    this.field = createDandelions(stage.look, { capacity: cap, seeds: stage.tier === 'low' ? 14 : stage.tier === 'mid' ? 20 : 28, bristles: stage.tier === 'low' ? 6 : 8, hero: false });
     stage.scene.add(this.field.object3d);
     this.vfx = createVfx(stage.look);
     stage.scene.add(this.vfx.object3d);
@@ -146,7 +149,27 @@ export class Meadow {
     const d = this.drag;
     if (!d || d.id !== id) return;
     this.drag = null;
-    if (!d.moved) this.tap(sx, sy);
+    if (d.moved) return;
+    if (this.time - d.t > 0.55) { const i = this.pick(sx, sy); if (i >= 0) this.onName(i); return; }
+    this.tap(sx, sy);
+  }
+  /** the Dandeling under a screen point, or -1 */
+  pick(sx: number, sy: number): number {
+    const r = this.stage.renderer.domElement.getBoundingClientRect();
+    this.v2.set(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(this.v2, this.stage.camera);
+    let best = -1, bd = 0.5;
+    const head = new THREE.Vector3();
+    for (let i = 0; i < this.n; i++) {
+      const rad = this.field.head(i, head);
+      const dist = this.ray.ray.distanceToPoint(head) / Math.max(0.3, rad * 3);
+      if (dist < bd) { bd = dist; best = i; }
+    }
+    return best;
+  }
+  /** the plants as drawn (the newest the field holds) */
+  plants() {
+    return this.save.meadow.plants.slice(-this.field.capacity);
   }
   private tap(sx: number, sy: number): void {
     const r = this.stage.renderer.domElement.getBoundingClientRect();

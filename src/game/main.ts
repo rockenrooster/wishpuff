@@ -5,17 +5,17 @@ import * as THREE from 'three';
 import type { Tier } from '../assets/art/lighting.ts';
 import { icon } from '../assets/ui/icons.ts';
 import type { DayDef, TaskDef } from '../sim/day.ts';
-import { DAYS_PER_WORLD, WORLDS, allDays, dailyDay, dayById, gentle, stormDay } from '../sim/days.ts';
-import { GLASSES, HATS, POTS } from '../assets/art/wardrobe.ts';
+import { DAYS_PER_WORLD, WORLDS, allDays, dailyColour, dailyDay, dayById, gentle, stormDay } from '../sim/days.ts';
+import { GLASSES, HATS, NECK, POTS } from '../assets/art/wardrobe.ts';
 import { AudioEngine, Haptics } from './audio.ts';
 import { Flight, type FlightResult } from './flight.ts';
 import { Meadow, stageOf } from './meadow.ts';
 import { STAGE } from '../assets/art/puff.ts';
 import { BAND, FRAMES, STICKERS, decorate, framePhoto, frameSwatch, loadPhotos, savePhotos, stickerCanvas, type Placed } from './photos.ts';
-import { GOALS, newGoals, type GoalCtx } from './goals.ts';
+import { FRIENDS, GOALS, newGoals, type GoalCtx } from './goals.ts';
 import { TOOL_INFO } from './hud.ts';
 import { Play, type PlayResult } from './play.ts';
-import { freshSave, loadSave, totalStars, writeSave, type Save } from './save.ts';
+import { BAK_KEY, freshSave, loadSave, totalStars, writeSave, type Save } from './save.ts';
 import { Stage } from './stage.ts';
 import { Governor, PIXEL_CAP, gpuName, tierFor } from './tier.ts';
 
@@ -32,13 +32,30 @@ interface UpdaterPlugin {
 
 type Screen = 'title' | 'map' | 'intro' | 'day' | 'end' | 'flight' | 'meadow';
 
-/** the critters she meets become friends (PLAN.md section 14) */
-const FRIENDS = [
-  { kind: 'ladybug', name: 'Dot', what: 'ladybug' }, { kind: 'bee', name: 'Bumble', what: 'bee' }, { kind: 'butterfly', name: 'Flutter', what: 'butterfly' },
-  { kind: 'kitten', name: 'Mochi', what: 'kitten' }, { kind: 'bird', name: 'Pip', what: 'sparrow' }, { kind: 'snail', name: 'Shelly', what: 'snail' },
-  { kind: 'frog', name: 'Ribbit', what: 'frog' }, { kind: 'squirrel', name: 'Acorn', what: 'squirrel' }, { kind: 'owl', name: 'Hoot', what: 'owl' },
-  { kind: 'moths', name: 'Lumi', what: 'moth' }, { kind: 'mouse', name: 'Nibbles', what: 'mouse' }, { kind: 'aphids', name: 'Sprout', what: 'aphid (a cheeky one)' },
-];
+/** Dandeling colours (puff.ts order): names and swatches */
+const COLOURS = ['Classic gold', 'Cream', 'Strawberry', 'Lavender', 'Sky blue', 'Mint', 'Peach', 'Coral', 'Silver', 'Moonglow', 'Rainbow', 'Golden'];
+const SWATCH = ['#ffd23a', '#fff0b8', '#ff8fb8', '#c4a8ff', '#8cc8ff', '#9ef0c4', '#ffc49a', '#ff8a7a', '#e4e8f0', '#d8f4ff', 'conic-gradient(#ff7fb0,#ffd84a,#7fd07a,#7ec4ff,#b79cf2,#ff7fb0)', '#ffc820'];
+/** the weather diary's names for what she lives through (section 9) */
+const EVENT_NAMES: Record<string, string> = {
+  breeze: 'Breeze', gust: 'Gust', swirl: 'Swirl', wind: 'Steady wind', draft: 'Draft', rain: 'Rain', downpour: 'Downpour', hail: 'Hail',
+  thunder: 'Thunder', sneeze: 'Sneeze', pollen: 'Pollen cloud', hiccups: 'Hiccups', aphids: 'Aphids', ants: 'Ants', bee: 'Bee', butterfly: 'Butterfly',
+  caterpillar: 'Caterpillar', snail: 'Snail', bird: 'Sparrow', goldfinch: 'Goldfinch', kitten: 'Kitten paw', child: 'Curious child', ball: 'Rolling ball',
+  vacuum: 'Vacuum cleaner', mower: 'Lawnmower', sprinkler: 'Sprinkler', heat: 'Heatwave', frost: 'Frost', acorn: 'Falling acorn', leaf: 'Falling leaves',
+  owl: 'Owl', fog: 'Fog', squirrel: 'Squirrel', frog: 'Frog', colddraft: 'Cold draft', drips: 'Drips', snowslide: 'Roof snow', mouse: 'Mouse',
+  moths: 'Moths', fireworks: 'Fireworks', static: 'Static', fly: 'Fly', ladyfriend: 'Dot says hello', grasshopper: 'Grasshopper', worm: 'Earthworm',
+  hedgehog: 'Hedgehog',
+};
+let diaryKinds: string[] | null = null;
+/** every kind of thing a Day can bring (so the diary can be finished) */
+function diaryList(): string[] {
+  if (!diaryKinds) {
+    const set = new Set<string>();
+    for (const d of allDays()) for (const e of d.events) set.add(e.kind);
+    if (set.has('bird')) set.add('goldfinch');
+    diaryKinds = [...set].sort((a, b) => (EVENT_NAMES[a] ?? a).localeCompare(EVENT_NAMES[b] ?? b));
+  }
+  return diaryKinds;
+}
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 export function taskText(t: TaskDef, name: string): string {
@@ -239,7 +256,7 @@ class App {
     c.addEventListener('pointermove', (e) => {
       if (this.wishArmed) { if (this.wishArmed.y0 >= 0 && this.wishArmed.y0 - e.clientY > 90) this.blow(); return; }
       if (this.screen === 'flight') { this.flight?.pointerMove(e.pointerId, e.clientX, e.clientY); return; }
-      if (this.screen === 'meadow') { this.meadow?.pointerMove(e.pointerId, e.clientX); return; }
+      if (this.screen === 'meadow') { this.meadow?.pointerMove(e.pointerId, e.clientX, e.clientY); return; }
       if (this.screen === 'day') this.play?.pointerMove(e.pointerId, e.clientX, e.clientY);
     });
     const up = (e: PointerEvent) => {
@@ -321,7 +338,7 @@ class App {
     this.stage.setWorld(this.save.flags.world ? Number(this.save.flags.world) : 1);
     this.stage.setPuffStage(3);
     this.stage.puff.setLayout(0, this.stage.puff.seedsPer);
-    this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot, this.save.wearing.face);
+    this.wear();
     this.stage.anim.setBase('idle');
     this.audio.startMusic('music.title');
     this.audio.setStems({ calm: 1, sparkle: 1, tension: 0, night: 0 });
@@ -352,12 +369,12 @@ class App {
       </div>`;
     this.on($('screen'), {
       play: () => (this.save.name && this.save.flags.named ? this.showMap() : this.nameCard(() => this.showMap())),
-      settings: () => this.settingsCard(),
+      settings: () => { this.audio.play('ui.open'); this.settingsCard(); },
       meadow: () => this.showMeadow(),
-      shop: () => this.shopCard('hat'),
+      shop: () => { this.audio.play('ui.open'); this.shopCard('hat'); },
       daily: () => this.intro(dailyDay(this.today())),
       storm: () => this.startStorm(),
-      album: () => this.albumCard(),
+      album: () => { this.audio.play('ui.open'); this.albumCard(); },
       update: () => this.update(),
       a2hs: () => { this.save.flags.homeHint = true; this.persist(); this.showTitle(); },
     });
@@ -457,8 +474,10 @@ class App {
       <div class="wp-card card intro">
         <div class="dayn">${WORLDS[d.world - 1].name} · ${d.id.startsWith('daily-') ? 'Today' : d.stage === 'wish' ? 'Wish Day' : `Day ${d.n}`}${d.boss ? ' · Big Day!' : ''}</div>
         <h2>${esc(d.name)}</h2>
+        ${d.twist ? `<div class="twist">${icon('drop', 16)} ${esc(d.twist)}</div>` : ''}
         <p class="story">${esc(d.story.replace(/\bPuff\b/g, this.save.name))}</p>
         ${d.tasks.length ? `<ul class="tasks">${d.tasks.map((t) => `<li>${icon('star', 16)} ${esc(taskText(t, this.save.name))}</li>`).join('')}</ul>` : ''}
+        ${d.twist ? `<p class="small">${this.save.daily.day === this.today() && this.save.daily.done ? 'Today&#39;s rare seed is planted. Play again for fun.' : `Finish with a star: +100 wishes and a rare ${COLOURS[dailyColour(this.today())]} seed.`}</p>` : ''}
         <div class="tools">${tools}</div>
         ${best ? `<div class="best">${[0, 1, 2].map((i) => `<i class="${i < best.stars ? 'on' : ''}">${icon('star', 18)}</i>`).join('')} best ${Math.round(best.best * 100)}%</div>` : ''}
         <div class="row">
@@ -467,6 +486,7 @@ class App {
         </div>
       </div>`;
     this.on($('cards'), { close: () => { $('cards').innerHTML = ''; if (d.n) this.showMap(d.world); else this.showTitle(); }, start: () => this.startDay(d) });
+    if (d.twist) this.audio.play('sfx.twist', { delay: 0.2 });
   }
 
   startDay(d: DayDef): void {
@@ -503,7 +523,7 @@ class App {
       this.save.stats.photos = (this.save.stats.photos ?? 0) + 1;
       this.persist();
       this.checkGoals();
-      this.audio.play('ui.star', { semi: 7 });
+      this.audio.play('ui.shutter');
       this.haptics.pulse(20);
       const f = document.createElement('div');
       f.className = 'flashfx';
@@ -563,7 +583,7 @@ class App {
       }
       this.wishCame = came;
       this.persist();
-      if ('hat' in g) this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot, this.save.wearing.face);
+      if ('hat' in g) this.wear();
       $('screen').innerHTML = `<div class="blowhint"><div class="arrow">${icon('next', 40)}</div><b>${this.save.settings.mic ? 'Blow into your phone, or swipe up!' : 'Swipe up to blow!'}</b></div>`;
       this.wishArmed = { y0: -1 };
       if (this.save.settings.mic) void this.listenForBlow();
@@ -667,7 +687,8 @@ class App {
     this.persist();
     got.forEach((g, i) => window.setTimeout(() => {
       this.toast(`Goal: ${g.name}! +${g.wishes} wishes`);
-      this.audio.play('ui.star', { semi: 12 });
+      this.audio.play('ui.goal');
+      this.audio.play('vox.mwah', { delay: 0.7 });
       this.haptics.pulse(15);
     }, 2200 + i * 2300));
   }
@@ -724,7 +745,7 @@ class App {
     this.meadow = m;
     const n = m.count();
     const puffs = m.puffs();
-    $('hud').innerHTML = `<div class="meadowtop"><button class="wp-btn round small cream hit" data-a="home" aria-label="Home">${icon('home', 22)}</button><div class="wp-pill">${icon('meadow', 20)} <b>${n}</b></div><div class="wp-pill">${icon('wish', 18)} <b id="mwish">${this.save.wishes}</b></div></div>
+    $('hud').innerHTML = `<div class="meadowtop"><button class="wp-btn round small cream hit" data-a="home" aria-label="Home">${icon('home', 22)}</button><div class="wp-pill">${icon('meadow', 20)} <b id="mcount">${n}</b></div><div class="wp-pill">${icon('wish', 18)} <b id="mwish">${this.save.wishes}</b></div></div>
       ${puffs ? `<button class="wp-btn small sky hit flyfree" data-a="flyfree">${icon('seed', 20)} Free flight</button>` : ''}`;
     $('tray').innerHTML = `<div class="wp-bar tools six">
       <button class="wp-btn round tool sky hit" data-m="rain" aria-label="Rain">${icon('umbrella', 28)}</button>
@@ -733,7 +754,7 @@ class App {
       <button class="wp-btn round tool blossom hit" data-m="dress" aria-label="Dress up">${icon('hat', 28)}</button>
       <button class="wp-btn round tool butter hit" data-m="night" aria-label="Day and night">${icon('lantern', 28)}</button>
     </div>`;
-    this.on($('hud'), { home: () => this.showTitle(), flyfree: () => this.freeFlight(puffs) });
+    this.on($('hud'), { home: () => this.showTitle(), flyfree: () => { const k = m.puffs(); if (k) this.freeFlight(k); else this.toast('No puffs right now'); } });
     this.cameraButton();
     m.onName = (i) => this.nameDandeling(m, i);
     $('tray').querySelectorAll<HTMLElement>('[data-m]').forEach((b) => b.addEventListener('click', () => {
@@ -746,6 +767,8 @@ class App {
       if (k === 'toys') this.toyBox(m);
     }));
     m.onDress = () => { this.persist(); this.checkGoals(); };
+    m.onPlanted = () => { this.persist(); this.checkGoals(); $('mcount').textContent = String(this.save.meadow.plants.length); };
+    if (puffs && !this.save.flags.blowHint) { this.save.flags.blowHint = true; this.persist(); window.setTimeout(() => this.toast('Swipe up on a puff to blow its seeds!'), 3800); }
     this.checkGoals();
     if (!n) this.toast('Make a wish to plant your first Dandelings here');
     else this.toast('Tap a Dandeling. Hold one to name it.');
@@ -781,8 +804,8 @@ class App {
 
   /** Dress-up in the Meadow: pick something she owns, then tap Dandelings to put it on (tap again: off). */
   dressBar(m: Meadow): void {
-    const have = [...HATS, ...GLASSES].filter((it) => this.save.owned.outfit.includes(it.id));
-    if (!have.length) { this.toast("Buy hats and glasses in Dot's Shop first"); this.audio.play('vox.uhoh'); return; }
+    const have = [...HATS, ...GLASSES, ...NECK].filter((it) => this.save.owned.outfit.includes(it.id));
+    if (!have.length) { this.toast("Buy things to wear in Dot's Shop first"); this.audio.play('ui.nope'); return; }
     const bar = document.createElement('div');
     bar.className = 'wp-card dressbar';
     const pick = (id: string) => {
@@ -892,15 +915,25 @@ class App {
     this.setScreen('end');
     if (d.id === 'storm') { this.stormEnd(r); return; }
     const daily = d.id.startsWith('daily-');
+    let rare = '';
     if (daily) {
       const first = !(this.save.daily.day === this.today() && this.save.daily.done);
-      this.save.daily = { day: this.today(), done: true };
-      if (first) r.wishes += 100;
+      if (first && r.stars >= 1) {
+        this.save.daily = { day: this.today(), done: true };
+        r.wishes += 100;
+        const c = dailyColour(this.today());
+        const m = this.save.meadow;
+        m.plants.push({ id: m.next++, colour: c, x: 0, z: 0, born: Date.now() });
+        rare = COLOURS[c];
+        this.save.stats.rare = (this.save.stats.rare ?? 0) + 1;
+        window.setTimeout(() => { this.audio.play('sfx.rare'); this.audio.play('vox.wow', { delay: 0.6 }); }, 1400);
+      }
     } else {
       const prev = this.save.days[d.id];
       this.save.days[d.id] = { stars: Math.max(prev?.stars ?? 0, r.stars), best: Math.max(prev?.best ?? 0, r.kept), plays: (prev?.plays ?? 0) + 1 };
     }
     for (const e of d.events) if (!this.save.diary.includes(e.kind)) this.save.diary.push(e.kind);
+    if (d.world === 3 && d.events.some((e) => e.kind === 'bird') && !this.save.diary.includes('goldfinch')) this.save.diary.push('goldfinch');
     if (this.play) this.addStats(this.play.day.counts, { flawless: this.play.day.n && this.play.day.kept >= 1 && d.stage === 'puff' ? 1 : 0, dailies: daily ? 1 : 0 });
     if ((d.tools.includes('ladybug') || d.events.some((e) => e.kind === 'ladyfriend')) && !this.save.diary.includes('ladybug')) this.save.diary.push('ladybug');
     this.save.wishes += r.wishes;
@@ -924,6 +957,7 @@ class App {
         ${fluff}
         ${d.tasks.length ? `<ul class="tasks">${d.tasks.map((t, k) => `<li class="${r.tasks[k] ? 'ok' : ''}">${icon(r.tasks[k] ? 'check' : 'close', 16)} ${esc(taskText(t, this.save.name))}</li>`).join('')}</ul>` : ''}
         <div class="gain">${icon('wish', 22)} +${r.wishes} wishes</div>
+        ${rare ? `<div class="gain rare"><span class="sw" style="background:${SWATCH[COLOURS.indexOf(rare)]}"></span> A rare seed! A ${esc(rare)} Dandeling is sprouting in the Meadow.</div>` : ''}
         <div class="row">
           <button class="wp-btn cream hit" data-a="map">${icon('map', 24)}</button>
           <button class="wp-btn sky hit" data-a="retry">${icon('retry', 24)}</button>
@@ -982,10 +1016,16 @@ class App {
     this.checkGoals();
   }
 
-  /** Dot's Shop: hats and pots for her, bought with Wishes; she wears them at once. */
-  shopCard(tab: 'hat' | 'face' | 'pot'): void {
+  /** what she wears, on the stage */
+  wear(): void {
+    const w = this.save.wearing;
+    this.stage.setOutfit(w.hat, w.pot, w.face, w.neck);
+  }
+
+  /** Dot's Shop: hats, glasses, neck things and pots for her, bought with Wishes; she wears them at once. */
+  shopCard(tab: 'hat' | 'face' | 'neck' | 'pot'): void {
     const owned = this.save.owned;
-    const list = tab === 'hat' ? HATS : tab === 'face' ? GLASSES : POTS;
+    const list = tab === 'hat' ? HATS : tab === 'face' ? GLASSES : tab === 'neck' ? NECK : POTS;
     const ownedList = tab === 'pot' ? owned.pot : owned.outfit;
     const wearing = this.save.wearing[tab];
     const items = list.map((it) => {
@@ -999,27 +1039,30 @@ class App {
     $('cards').innerHTML = `
       <div class="wp-card card shop">
         <div class="shoptop"><b>${icon('ladybug', 22)} Dot's Shop</b><span class="wp-pill">${icon('wish', 16)} ${this.save.wishes}</span></div>
-        <div class="seg"><button class="hit ${tab === 'hat' ? 'on' : ''}" data-tab="hat">Hats</button><button class="hit ${tab === 'face' ? 'on' : ''}" data-tab="face">Glasses</button><button class="hit ${tab === 'pot' ? 'on' : ''}" data-tab="pot">Pots</button></div>
-        <div class="items">${tab !== 'pot' ? `<button class="item hit ${wearing ? '' : 'on'}" data-i=""><span class="nm">${tab === 'hat' ? 'No hat' : 'No glasses'}</span><span class="pr">${wearing ? 'Wear' : `${icon('check', 14)} Wearing`}</span></button>` : ''}${items}</div>
+        <div class="seg"><button class="hit ${tab === 'hat' ? 'on' : ''}" data-tab="hat">Hats</button><button class="hit ${tab === 'face' ? 'on' : ''}" data-tab="face">Glasses</button><button class="hit ${tab === 'neck' ? 'on' : ''}" data-tab="neck">Neck</button><button class="hit ${tab === 'pot' ? 'on' : ''}" data-tab="pot">Pots</button></div>
+        <div class="items">${tab !== 'pot' ? `<button class="item hit ${wearing ? '' : 'on'}" data-i=""><span class="nm">${tab === 'hat' ? 'No hat' : tab === 'face' ? 'No glasses' : 'Nothing'}</span><span class="pr">${wearing ? 'Wear' : `${icon('check', 14)} Wearing`}</span></button>` : ''}${items}</div>
         <button class="wp-btn hit" data-a="close">${icon('check', 22)} Done</button>
       </div>`;
     const card = $('cards');
-    card.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui.tap'); this.shopCard(b.dataset.tab as 'hat' | 'face' | 'pot'); }));
+    card.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui.tab'); this.shopCard(b.dataset.tab as 'hat' | 'face' | 'neck' | 'pot'); }));
     card.querySelectorAll<HTMLElement>('[data-i]').forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.i!;
       const it = list.find((x) => x.id === id);
       if (it && it.price > 0 && !ownedList.includes(id)) {
-        if (this.save.wishes < it.price) { this.audio.play('vox.uhoh'); this.toast('Not enough wishes yet'); return; }
+        if (this.save.wishes < it.price) { this.audio.play('ui.nope'); this.toast('Not enough wishes yet'); return; }
         this.save.wishes -= it.price;
         ownedList.push(id);
         this.checkGoals();
-        this.audio.play('sfx.catch');
+        this.audio.play('ui.buy');
         this.audio.play('vox.yay', { delay: 0.2 });
-      } else this.audio.play('ui.tap');
+      } else {
+        this.audio.play(tab === 'pot' ? 'sfx.pot' : tab === 'face' ? 'sfx.glasses' : id === 'wings' ? 'sfx.wings' : id === 'pearls' ? 'sfx.pearls' : tab === 'neck' ? 'sfx.dress' : 'ui.wear');
+        if (id) this.audio.play('vox.hehe', { delay: 0.35 });
+      }
       if (tab === 'pot') this.save.wearing.pot = id || 'terracotta';
       else this.save.wearing[tab] = id;
       this.persist();
-      this.stage.setOutfit(this.save.wearing.hat, this.save.wearing.pot, this.save.wearing.face);
+      this.wear();
       this.stage.anim.play('happy');
       this.shopCard(tab);
     }));
@@ -1027,41 +1070,63 @@ class App {
     $('screen').innerHTML = '';
   }
 
-  /** The Album: seasons, Dandelings, wishes made, the weather diary. */
-  albumCard(): void {
-    const per = WORLDS.map((w) => {
-      const st = allDays().filter((d) => d.world === w.id).reduce((n, d) => n + (this.save.days[d.id]?.stars ?? 0), 0);
-      return `<div class="season"><span>${esc(w.name)}</span><div class="bar"><i style="width:${Math.round((st / 63) * 100)}%"></i></div><b>${st}/63</b></div>`;
-    }).join('');
-    const plants = this.save.meadow.plants;
-    const colours = new Set(plants.map((p) => p.colour));
-    const names = ['Classic gold', 'Cream', 'Strawberry', 'Lavender', 'Sky blue', 'Mint', 'Peach', 'Coral', 'Silver', 'Moonglow', 'Rainbow', 'Golden'];
-    const swatch = ['#ffd23a', '#fff0b8', '#ff8fb8', '#c4a8ff', '#8cc8ff', '#9ef0c4', '#ffc49a', '#ff8a7a', '#e4e8f0', '#d8f4ff', 'conic-gradient(#ff7fb0,#ffd84a,#7fd07a,#7ec4ff,#b79cf2,#ff7fb0)', '#ffc820'];
-    const WISHES: Record<number, string[]> = {
-      1: ['A friend to play with', 'Sunshine every morning', 'A little hat for my head'], 2: ['A garden full of bees', 'Rain that only waters', 'Seeds that fly far'],
-      3: ['To touch a cloud', 'A kite of my own', 'Wind that is always kind'], 4: ['Lanterns in every tree', 'A puddle to splash in', 'A song for the owl'],
-      5: ['Spring, at last', 'A meadow full of Dandelings', 'To stay together forever'],
-    };
-    const wishes = [1, 2, 3, 4, 5].filter((w) => this.save.flags[`wish_w${w}`] !== undefined).map((w) => `<li>${icon('wish', 14)} ${esc(WISHES[w][Number(this.save.flags[`wish_w${w}`])])}</li>`).join('') || '<li>No wishes made yet</li>';
+  /** The Album (PLAN.md section 16): seasons, friends, the weather diary, her things, photos and goals, as tabs. */
+  albumCard(tab = 'seasons'): void {
+    const s = this.save;
+    const TABS: [string, string][] = [['seasons', 'Seasons'], ['friends', 'Friends'], ['diary', 'Diary'], ['things', 'Things'], ['photos', 'Photos'], ['goals', 'Goals']];
+    let body = '';
+    if (tab === 'seasons') {
+      const per = WORLDS.map((w) => {
+        const st = allDays().filter((d) => d.world === w.id).reduce((n, d) => n + (s.days[d.id]?.stars ?? 0), 0);
+        return `<div class="season"><span>${esc(w.name)}</span><div class="bar"><i style="width:${Math.round((st / 63) * 100)}%"></i></div><b>${st}/63</b></div>`;
+      }).join('');
+      const plants = s.meadow.plants;
+      const colours = new Set(plants.map((p) => p.colour));
+      const WISHES: Record<number, string[]> = {
+        1: ['A friend to play with', 'Sunshine every morning', 'A little hat for my head'], 2: ['A garden full of bees', 'Rain that only waters', 'Seeds that fly far'],
+        3: ['To touch a cloud', 'A kite of my own', 'Wind that is always kind'], 4: ['Lanterns in every tree', 'A puddle to splash in', 'A song for the owl'],
+        5: ['Spring, at last', 'A meadow full of Dandelings', 'To stay together forever'],
+      };
+      const wishes = [1, 2, 3, 4, 5].filter((w) => s.flags[`wish_w${w}`] !== undefined).map((w) => `<li>${icon('wish', 14)} ${esc(WISHES[w][Number(s.flags[`wish_w${w}`])])}</li>`).join('') || '<li>No wishes made yet</li>';
+      body = `<h3>Seasons</h3>${per}
+        <h3>Dandelings · ${plants.length} · colours ${colours.size}/12</h3>
+        <div class="swatches">${COLOURS.map((n, i) => `<span class="sw ${colours.has(i) ? 'got' : ''}" title="${n}" style="background:${colours.has(i) ? SWATCH[i] : '#eadfcd'}"></span>`).join('')}</div>
+        <h3>Wishes made</h3><ul class="wl">${wishes}</ul>
+        <p class="small">Seeds caught: ${s.stats.caught ?? 0} · Storm Watch best: ${Math.floor(s.storm.best / 60)}:${String(s.storm.best % 60).padStart(2, '0')} · Rare seeds: ${s.stats.rare ?? 0}</p>`;
+    } else if (tab === 'friends') {
+      body = `<h3>Friends · ${FRIENDS.filter((f) => s.diary.includes(f.kind)).length}/${FRIENDS.length}</h3>
+        <div class="friends">${FRIENDS.map((f) => `<span class="fr ${s.diary.includes(f.kind) ? 'got' : ''}">${s.diary.includes(f.kind) ? `<b>${esc(f.name)}</b> the ${esc(f.what)}` : '?'}</span>`).join('')}</div>
+        <p class="small">Friends are met on the Days. Some of them visit the Meadow too.</p>`;
+    } else if (tab === 'diary') {
+      const kinds = diaryList();
+      const met = kinds.filter((k) => s.diary.includes(k)).length;
+      body = `<h3>Weather diary · ${met}/${kinds.length}</h3>
+        <p class="small">Everything ${esc(s.name)} has lived through, one of each.</p>
+        <div class="diary">${kinds.map((k) => `<span class="dk ${s.diary.includes(k) ? 'got' : ''}">${s.diary.includes(k) ? `${icon('check', 12)} ${esc(EVENT_NAMES[k] ?? k)}` : '?'}</span>`).join('')}</div>`;
+    } else if (tab === 'things') {
+      const sec = (title: string, list: { id: string; name: string; price: number }[], owned: string[]) => {
+        const has = (it: { id: string; price: number }) => it.price === 0 || owned.includes(it.id);
+        return `<h3>${title} · ${list.filter(has).length}/${list.length}</h3><div class="things">${list.map((it) => `<span class="th ${has(it) ? 'got' : ''}">${esc(it.name)}</span>`).join('')}</div>`;
+      };
+      body = sec('Hats', HATS, s.owned.outfit) + sec('Glasses', GLASSES, s.owned.outfit) + sec('Neck', NECK, s.owned.outfit) + sec('Pots', POTS, s.owned.pot)
+        + `<button class="wp-btn small butter hit" data-a="shop">${icon('ladybug', 18)} Dot's Shop</button>`;
+    } else if (tab === 'photos') {
+      body = `<h3>Photos · ${loadPhotos(this.store).length}</h3>
+        <div class="photos">${loadPhotos(this.store).map((u, i) => `<img class="ph hit" data-p="${i}" src="${u}" alt="">`).join('') || '<span class="small">Tap the camera in a Day or the Meadow.</span>'}</div>`;
+    } else {
+      body = `<h3>Goals · ${GOALS.filter((g) => s.goals[g.id]).length}/${GOALS.length}</h3>
+        <ul class="goals">${GOALS.map((g) => `<li class="${s.goals[g.id] ? 'ok' : ''}">${icon(s.goals[g.id] ? 'check' : 'star', 14)}<span><b>${esc(g.name)}</b> ${esc(g.text)}</span><i>+${g.wishes}</i></li>`).join('')}</ul>`;
+    }
     $('cards').innerHTML = `
       <div class="scrim hit" data-a="close"></div>
       <div class="wp-card card album">
-        <h2>${esc(this.save.name)}'s Album</h2>
-        <h3>Seasons</h3>${per}
-        <h3>Dandelings · ${plants.length}</h3>
-        <div class="swatches">${names.map((n, i) => `<span class="sw ${colours.has(i) ? 'got' : ''}" title="${n}" style="background:${colours.has(i) ? swatch[i] : '#eadfcd'}"></span>`).join('')}</div>
-        <h3>Friends · ${FRIENDS.filter((f) => this.save.diary.includes(f.kind)).length}/${FRIENDS.length}</h3>
-        <div class="friends">${FRIENDS.map((f) => `<span class="fr ${this.save.diary.includes(f.kind) ? 'got' : ''}">${this.save.diary.includes(f.kind) ? `<b>${esc(f.name)}</b> the ${esc(f.what)}` : '?'}</span>`).join('')}</div>
-        <h3>Wishes made</h3><ul class="wl">${wishes}</ul>
-        <h3>Goals · ${GOALS.filter((g) => this.save.goals[g.id]).length}/${GOALS.length}</h3>
-        <ul class="goals">${GOALS.map((g) => `<li class="${this.save.goals[g.id] ? 'ok' : ''}">${icon(this.save.goals[g.id] ? 'check' : 'star', 14)}<span><b>${esc(g.name)}</b> ${esc(g.text)}</span><i>+${g.wishes}</i></li>`).join('')}</ul>
-        <h3>Photos · ${loadPhotos(this.store).length}</h3>
-        <div class="photos">${loadPhotos(this.store).map((u, i) => `<img class="ph hit" data-p="${i}" src="${u}" alt="">`).join('') || '<span class="small">Tap the camera in a Day or the Meadow.</span>'}</div>
-        <h3>Things met · ${this.save.diary.length}</h3>
-        <p class="small">Seeds caught: ${this.save.stats.caught ?? 0} · Storm Watch best: ${Math.floor(this.save.storm.best / 60)}:${String(this.save.storm.best % 60).padStart(2, '0')}</p>
+        <h2>${esc(s.name)}'s Album</h2>
+        <div class="tabs">${TABS.map(([id, label]) => `<button class="hit ${id === tab ? 'on' : ''}" data-tab="${id}">${label}</button>`).join('')}</div>
+        <div class="page">${body}</div>
         <button class="wp-btn hit" data-a="close">${icon('check', 22)} Close</button>
       </div>`;
-    this.on($('cards'), { close: () => { $('cards').innerHTML = ''; } });
+    this.on($('cards'), { close: () => { $('cards').innerHTML = ''; }, shop: () => { $('cards').innerHTML = ''; this.shopCard('hat'); } });
+    $('cards').querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { this.audio.play('ui.tab'); this.albumCard(b.dataset.tab!); }));
     $('cards').querySelectorAll<HTMLElement>('[data-p]').forEach((el) => el.addEventListener('click', () => this.photoCard(Number(el.dataset.p))));
   }
 
@@ -1081,8 +1146,8 @@ class App {
       </div>`;
     this.on($('cards'), {
       decor: () => this.decorCard(i),
-      back: () => this.albumCard(),
-      del: () => { list.splice(i, 1); savePhotos(this.store, list); this.albumCard(); },
+      back: () => this.albumCard('photos'),
+      del: () => { list.splice(i, 1); savePhotos(this.store, list); this.albumCard('photos'); },
     });
   }
 
@@ -1099,7 +1164,7 @@ class App {
         <canvas id="decorC"></canvas>
         <div class="frames">${FRAMES.map((f) => `<button class="fr hit ${f === frame ? 'on' : ''}" data-f="${f}" aria-label="${f} frame"><img src="${frameSwatch(f)}" alt=""></button>`).join('')}</div>
         <div class="stk">${STICKERS.map((k) => `<button class="st hit ${k === pick ? 'on' : ''}" data-k="${k}" aria-label="${k} sticker"><img src="${stickerCanvas(k, 64).toDataURL()}" alt=""></button>`).join('')}</div>
-        <p class="hint">Pick a sticker, then tap the photo</p>
+        <p class="hint">Pick a sticker, tap the photo. Drag a sticker to move it.</p>
         <div class="row">
           <button class="wp-btn cream small hit" data-a="undo">${icon('retry', 18)} Undo</button>
           <button class="wp-btn clover small hit" data-a="save">${icon('check', 18)} Save</button>
@@ -1129,14 +1194,44 @@ class App {
       card.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('on', x === b));
       this.audio.play('ui.tap');
     }));
-    cv.addEventListener('click', (e) => {
+    // press on a sticker to drag it; press anywhere else to stick a new one there (and drag it into place)
+    let held: { p: Placed; dx: number; dy: number; id: number } | null = null;
+    let queued = false;
+    const at = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
       const band = frame === 'none' ? 0 : BAND;
-      placed.push({ k: pick, x: ((e.clientX - r.left) / r.width) * cv.width - band, y: ((e.clientY - r.top) / r.height) * cv.height - band, s: 110, r: (Math.random() - 0.5) * 0.5 });
-      this.audio.play('sfx.pet', { semi: 5 });
-      this.haptics.pulse(8);
+      return { x: ((e.clientX - r.left) / r.width) * cv.width - band, y: ((e.clientY - r.top) / r.height) * cv.height - band };
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      if (!img.naturalWidth) return;
+      const q = at(e);
+      let hit = -1;
+      for (let k = placed.length - 1; k >= 0; k--) if (Math.hypot(placed[k].x - q.x, placed[k].y - q.y) < placed[k].s * 0.55) { hit = k; break; }
+      if (hit >= 0) {
+        const p = placed.splice(hit, 1)[0];
+        placed.push(p);
+        held = { p, dx: p.x - q.x, dy: p.y - q.y, id: e.pointerId };
+        this.audio.play('ui.tap');
+      } else {
+        const p: Placed = { k: pick, x: q.x, y: q.y, s: 110, r: (Math.random() - 0.5) * 0.5 };
+        placed.push(p);
+        held = { p, dx: 0, dy: 0, id: e.pointerId };
+        this.audio.play('ui.sticker');
+        this.haptics.pulse(8);
+      }
+      try { cv.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
       draw();
     });
+    cv.addEventListener('pointermove', (e) => {
+      if (!held || held.id !== e.pointerId) return;
+      const q = at(e);
+      held.p.x = q.x + held.dx;
+      held.p.y = q.y + held.dy;
+      if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); }
+    });
+    const drop = (e: PointerEvent) => { if (held && held.id === e.pointerId) { held = null; draw(); } };
+    cv.addEventListener('pointerup', drop);
+    cv.addEventListener('pointercancel', drop);
     this.on(card, {
       undo: () => { placed.pop(); draw(); this.audio.play('ui.tap'); },
       save: () => {
@@ -1169,6 +1264,8 @@ class App {
         <div class="line">Graphics <span class="seg">${(['auto', 'low', 'mid', 'high'] as const).map((t) => `<button class="hit ${s.tier === t ? 'on' : ''}" data-tier="${t}">${t === 'auto' ? 'Auto' : t === 'low' ? 'Low' : t === 'mid' ? 'Medium' : 'High'}</button>`).join('')}</span></div>
         <div class="line">Her name <button class="wp-btn small cream hit" data-a="rename">${esc(this.save.name)}</button></div>
         <div class="line">How to play <button class="wp-btn small clover hit" data-a="help">${icon('leaf', 18)} Help</button></div>
+        <div class="line">About the game <button class="wp-btn small cream hit" data-a="credits">${icon('heart', 18)} Credits</button></div>
+        <div class="line">Start over <button class="wp-btn small coral hit" data-a="reset">${icon('retry', 18)} Reset</button></div>
         <button class="wp-btn hit" data-a="close">${icon('check', 24)} Done</button>
         <p class="build">Wishpuff ${BUILD}</p>
       </div>`;
@@ -1189,7 +1286,7 @@ class App {
       el.setAttribute('aria-checked', String(!!(s as unknown as Record<string, boolean>)[k]));
       this.applySettings();
       this.persist();
-      this.audio.play('ui.tap');
+      this.audio.play((s as unknown as Record<string, boolean>)[k] ? 'ui.toggle.on' : 'ui.toggle.off');
     }));
     card.querySelectorAll<HTMLElement>('[data-tier]').forEach((el) => el.addEventListener('click', () => {
       s.tier = el.dataset.tier as Save['settings']['tier'];
@@ -1204,6 +1301,52 @@ class App {
       close: () => { card.innerHTML = ''; back?.(); },
       rename: () => this.nameCard(() => this.settingsCard(back)),
       help: () => this.helpCard(() => this.settingsCard(back)),
+      credits: () => this.creditsCard(() => this.settingsCard(back)),
+      reset: () => this.resetCard(() => this.settingsCard(back)),
+    });
+  }
+
+  /** Who made it and with what. */
+  creditsCard(back: () => void): void {
+    $('cards').innerHTML = `
+      <div class="scrim hit" data-a="back"></div>
+      <div class="wp-card card credits">
+        <h2>${icon('heart', 26)} Wishpuff</h2>
+        <p>Made for a dandelion, and for everyone who looks after one.</p>
+        <p class="small">Every picture, sound and song in the game is drawn or played by code: the dandelions, the critters, the worlds, ${esc(this.save.name)}'s little voice and the music.</p>
+        <p class="small">Built with three.js, Vite and Capacitor.</p>
+        <p class="small">Be gentle. Make a wish.</p>
+        <p class="build">Wishpuff ${BUILD}</p>
+        <button class="wp-btn hit" data-a="back">${icon('check', 22)} Lovely</button>
+      </div>`;
+    this.on($('cards'), { back });
+  }
+
+  /** Start over: forget every Day, Wish, Dandeling, thing owned and photo (the settings stay). Asks first. */
+  resetCard(back: () => void): void {
+    $('cards').innerHTML = `
+      <div class="scrim hit" data-a="back"></div>
+      <div class="wp-card card reset">
+        <h2>Start over?</h2>
+        <p>This forgets all of ${esc(this.save.name)}'s Days and stars, Wishes, Dandelings, things she owns, goals and photos.</p>
+        <p class="small"><b>It cannot be undone.</b> Your settings stay as they are.</p>
+        <div class="row">
+          <button class="wp-btn hit" data-a="back">${icon('back', 22)} Keep everything</button>
+          <button class="wp-btn coral hit" data-a="wipe">${icon('retry', 22)} Start over</button>
+        </div>
+      </div>`;
+    this.on($('cards'), {
+      back,
+      wipe: () => {
+        const fresh = freshSave();
+        fresh.settings = this.save.settings;
+        this.save = fresh;
+        this.persist();
+        try { this.store?.removeItem(BAK_KEY); } catch { /* fine */ }
+        savePhotos(this.store, []);
+        this.audio.play('ui.reset');
+        window.setTimeout(() => location.reload(), 700);
+      },
     });
   }
 
@@ -1242,7 +1385,8 @@ class App {
       e.stopPropagation();
       const f = acts[b.dataset.a!];
       if (!f) return;
-      this.audio.play('ui.tap');
+      const a = b.dataset.a!;
+      this.audio.play(a === 'close' || a === 'back' ? 'ui.close' : 'ui.tap');
       this.haptics.pulse(8);
       f();
     }));

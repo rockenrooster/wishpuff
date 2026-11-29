@@ -89,8 +89,9 @@ export class Flight {
     if (stage.set) stage.set.group.visible = false;
     if (stage.pot) stage.pot.visible = false;
     stage.puff.object3d.visible = false;
-    audio.startMusic(`music.w${world}`);
+    audio.startMusic('music.flight');
     audio.setStems({ calm: 1, sparkle: 1, tension: 0, night: 0 }, 1);
+    audio.play('vox.whee', { delay: 0.6 });
   }
 
   /** The course: hazards and pickups up to the top, harder toward the end and in later worlds. */

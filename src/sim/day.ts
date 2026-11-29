@@ -15,7 +15,7 @@ export type EventKind =
   | 'breeze' | 'gust' | 'swirl' | 'wind' | 'draft' | 'rain' | 'downpour' | 'hail' | 'thunder' | 'sneeze' | 'pollen' | 'hiccups'
   | 'aphids' | 'ants' | 'bee' | 'butterfly' | 'caterpillar' | 'snail' | 'bird' | 'kitten' | 'child' | 'ball' | 'vacuum'
   | 'mower' | 'sprinkler' | 'heat' | 'frost' | 'acorn' | 'leaf' | 'owl' | 'fog' | 'squirrel' | 'frog' | 'colddraft' | 'drips'
-  | 'snowslide' | 'mouse' | 'moths' | 'fireworks' | 'static' | 'fly' | 'ladyfriend';
+  | 'snowslide' | 'mouse' | 'moths' | 'fireworks' | 'static' | 'fly' | 'ladyfriend' | 'grasshopper' | 'worm' | 'hedgehog';
 export type TaskKind = 'water' | 'pet' | 'feed' | 'catch' | 'giggle' | 'butterfly' | 'bee' | 'noJar' | 'needs' | 'window' | 'tissue' | 'shoo' | 'sun' | 'calm' | 'noBird' | 'sing' | 'keep';
 
 export interface EventDef { t: number; kind: EventKind; side?: number; power?: number; dur?: number; n?: number }
@@ -40,6 +40,8 @@ export interface DayDef {
   feeds?: number;
   /** gentle mode (Settings): warnings come sooner */
   gentle?: boolean;
+  /** the Daily Dew's twist, shown on its card */
+  twist?: string;
 }
 
 export interface SimEvent { type: string; i?: number; kind?: string; side?: number; x?: number; y?: number; z?: number; v?: number; id?: number; cause?: string }
@@ -81,6 +83,8 @@ export const TUNE = {
 };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+/** the top of her soil (POT.soil in sets.ts) */
+const POT_SOIL = 0.66;
 const smooth = (v: number) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
 
 export class Day {
@@ -316,6 +320,7 @@ export class Day {
     switch (th.kind) {
       case 'aphids': case 'ants': case 'fly': case 'caterpillar': case 'snail': case 'mouse': case 'squirrel': case 'moths':
         return th.phase === 'act';
+      case 'grasshopper': return th.phase === 'act' && th.t < 2.7;
       case 'bird': return th.phase === 'act';
       case 'bee': case 'butterfly': return th.phase === 'act';
       default: return false;
@@ -765,6 +770,7 @@ export class Day {
     const warn: Record<string, number> = {
       gust: 1.5, swirl: 1.6, wind: 1.4, draft: 1.3, rain: 2, downpour: 2, hail: 1.8, thunder: 1.6 + this.r(), sneeze: 2.0,
       kitten: 1.8, child: 2.1, ball: 1.3, vacuum: 2.2, mower: 2.4, acorn: 1.6, snowslide: 2.0, owl: 1.4, fireworks: 1.3, colddraft: 1.3,
+      grasshopper: 1.3,
     };
     const th: Threat = {
       id: this.nextId++, kind, side, power: e.power ?? 1, dur: e.dur ?? 1, n: e.n ?? 1,
@@ -1060,6 +1066,43 @@ export class Day {
         break;
       case 'static':
         if (th.t > th.dur) this.end(th);
+        break;
+      case 'grasshopper': {
+        // three big hops toward her pot from its side; the third lands on the rim: a jolt, unless shielded, covered or
+        // huddled (or flicked away mid-hop)
+        const hop = Math.min(3, Math.floor(th.t / 0.9));
+        const u = hop >= 3 ? 1 : (th.t % 0.9) / 0.9;
+        const x0 = 2.6 - hop * 0.6, x1 = 2.6 - Math.min(3, hop + 1) * 0.6;
+        th.x = this.potX + th.side * (x0 + (x1 - x0) * u);
+        th.y = 0.05 + (hop >= 3 ? 0.62 : Math.sin(u * Math.PI) * 0.75 + u * 0.6 * (hop === 2 ? 1 : 0));
+        if (hop < 3 && Math.floor((th.t - dt) / 0.9) !== hop) this.emit({ type: 'boingHop', id: th.id, side: th.side });
+        if (th.t >= 2.7 && th.t - dt < 2.7) {
+          th.landed = true;
+          if (shielded(th.side) || covered || this.huddle.t > 0) this.emit({ type: 'blocked', kind: 'grasshopper', side: th.side });
+          else {
+            this.shake = Math.max(this.shake, 0.35);
+            this.fright = Math.min(1, this.fright + 0.3);
+            this.burst(th.side, 0, 0.42, 'grasshopper');
+            this.emit({ type: 'boing', id: th.id, side: th.side });
+          }
+        }
+        if (th.t > 3.3) this.end(th);
+        break;
+      }
+      case 'worm':
+        // Wiggles pops up out of her soil for a little dance: the soil gets loosened (food) and she giggles (joy)
+        if (th.t < dt * 1.5) { th.x = this.potX + th.side * 0.24; th.y = POT_SOIL; this.emit({ type: 'wormUp', id: th.id }); this.count('worm'); }
+        this.food = clamp(this.food + 2.2 * dt, 0, 100);
+        this.joy = clamp(this.joy + 1.5 * dt, 0, 100);
+        if (th.t > 7) this.end(th);
+        break;
+      case 'hedgehog':
+        // Bristle snuffles up beside her pot, sniffs, curls up for a moment, and trundles off again: joy
+        th.x = this.potX + th.side * (2.6 - Math.min(th.t, 3) * 0.55 + Math.max(0, th.t - 7.5) * 0.8);
+        th.y = 0;
+        if (th.t > 2 && th.t < 7.5) this.joy = clamp(this.joy + 2.5 * dt, 0, 100);
+        if (th.t >= 4 && th.t - dt < 4) this.emit({ type: 'curl', id: th.id });
+        if (th.t > 10.5) this.end(th);
         break;
       case 'fog': case 'breeze':
         if (th.kind === 'breeze') this.breeze = 0.12 + 0.45 * th.power;

@@ -29,6 +29,10 @@ export const PIECES: Piece[] = [
   { id: 'music.w3', root: 69, mode: 'mixolydian', bpm: 104, beats: 4, progA: [0, 6, 3, 0], progB: [3, 6, 0, 4], lead: 'flute', ost: 'harp', choir: true, seed: 4 },
   { id: 'music.w4', root: 64, mode: 'dorian', bpm: 80, beats: 4, progA: [0, 3, 0, 6], progB: [2, 3, 6, 4], lead: 'harp', ost: 'pizz', seed: 5 },
   { id: 'music.w5', root: 70, mode: 'major', bpm: 72, beats: 3, progA: [0, 2, 3, 4], progB: [5, 3, 1, 4], lead: 'glock', ost: 'harp', choir: true, seed: 6 },
+  // the Meadow: a swaying waltz with the Dandelings' choir; the Wish: slow and starry; the flight: up and away
+  { id: 'music.meadow', root: 60, mode: 'major', bpm: 80, beats: 3, progA: [0, 3, 4, 0], progB: [5, 3, 1, 4], lead: 'kalimba', ost: 'harp', choir: true, seed: 7 },
+  { id: 'music.wish', root: 63, mode: 'major', bpm: 66, beats: 4, progA: [0, 2, 5, 4], progB: [3, 0, 3, 4], lead: 'celesta', ost: 'harp', choir: true, seed: 8 },
+  { id: 'music.flight', root: 68, mode: 'major', bpm: 116, beats: 4, progA: [0, 4, 5, 3], progB: [1, 4, 0, 5], lead: 'flute', ost: 'kalimba', seed: 9 },
 ];
 export const STEMS = ['calm', 'sparkle', 'tension', 'night'] as const;
 

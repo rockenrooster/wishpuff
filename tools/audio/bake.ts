@@ -3,6 +3,7 @@
  *   node tools/audio/bake.ts            everything
  *   node tools/audio/bake.ts vox        only ids that start with "vox" (the manifest is still written in full)
  *   node tools/audio/bake.ts music      only the music
+ *   node tools/audio/bake.ts missing    only the files not baked yet
  * Needs ffmpeg on the PATH. Silent: nothing is played, only written.
  */
 import { execFileSync } from 'node:child_process';
@@ -14,6 +15,7 @@ import { PIECES, STEMS, pieceSeconds, renderPiece } from './music.ts';
 import { SFX } from './sfx.ts';
 import { activeDb, dur, level, peakDb, stereoDb, stereoGain, stereoPeak, trimTail, writeWav, writeWavStereo, dbToGain } from './synth.ts';
 import { VOICES } from './voices.ts';
+import { EXTRA } from './extra.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'public/audio');
@@ -34,13 +36,13 @@ const prevLine = (id: string) => prevLines.find((l) => l.startsWith(`  { id: '${
 
 const sounds: string[] = [];
 let files = 0;
-for (const rec of [...SFX, ...VOICES]) {
+for (const rec of [...SFX, ...VOICES, ...EXTRA]) {
   const names: string[] = [];
   let seconds = 0, peak = -99, loud = 0, rendered = 0;
   for (let v = 0; v < rec.count; v++) {
     const name = `${rec.id.replace(/\./g, '_')}_${v}`;
     names.push(name + '.ogg');
-    const want = !only || (only !== 'music' && rec.id.startsWith(only));
+    const want = !only || (only === 'missing' ? !fs.existsSync(path.join(OUT, name + '.ogg')) : only !== 'music' && rec.id.startsWith(only));
     if (!want && fs.existsSync(path.join(OUT, name + '.ogg'))) continue;
     let x = rec.render(v);
     if (!rec.loop) x = trimTail(x);
@@ -63,7 +65,7 @@ const music: string[] = [];
 for (const p of PIECES) {
   const seconds = pieceSeconds(p);
   const names = Object.fromEntries(STEMS.map((s) => [s, `${p.id.replace(/\./g, '_')}_${s}.ogg`]));
-  if (!only || only === 'music' || p.id.startsWith(only)) {
+  if (!only || only === 'music' || p.id.startsWith(only) || (only === 'missing' && !fs.existsSync(path.join(OUT, names.calm)))) {
     const t0 = Date.now();
     const stems = renderPiece(p);
     for (const s of STEMS) {

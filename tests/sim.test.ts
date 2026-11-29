@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { playDay } from '../src/sim/bot.ts';
 import { Day, type DayDef } from '../src/sim/day.ts';
-import { allDays, dayById, gentle } from '../src/sim/days.ts';
+import { TWISTS, allDays, dailyDay, dayById, gentle } from '../src/sim/days.ts';
 import { seedLayout } from '../src/sim/layout.ts';
 
 const calm = (o: Partial<DayDef> = {}): DayDef => ({
@@ -108,4 +108,19 @@ test('gentle mode: fewer bumps, never easier to fail', () => {
     const d = dayById(id)!;
     assert.ok(playDay(gentle(d), 'novice', 3).kept >= playDay(d, 'novice', 3).kept - 0.05, id);
   }
+});
+
+test('the Daily Dew: every twist comes round, each one is playable', () => {
+  const seen = new Set<string>();
+  for (let k = 0; k < 40; k++) {
+    const key = 20260000 + k * 37;
+    const d = dailyDay(key);
+    seen.add(d.twist!);
+    if (d.twist === 'Only hands') assert.deepEqual(d.tools, ['water', 'food']);
+    if (d.twist === 'Double sneezes') assert.ok(d.tools.includes('tissue'), `${key} has a tissue`);
+    assert.ok(d.tools.length <= 6, `${key} tray`);
+    const r = playDay(d, 'careful', 1);
+    assert.ok(r.stars >= 1, `${key} ${d.twist} (world ${d.world}): ${r.stars} stars, kept ${r.kept}`);
+  }
+  assert.equal(seen.size, TWISTS.length);
 });

@@ -34,7 +34,7 @@ export const INSTANT: (ToolId | 'huddle')[] = ['food', 'jar', 'umbrella', 'tissu
 const MARK_ICON: Record<string, string> = {
   gust: 'seed', wind: 'seed', swirl: 'seed', draft: 'seed', colddraft: 'seed', vacuum: 'seed', mower: 'seed', rain: 'umbrella', downpour: 'umbrella',
   hail: 'umbrella', sprinkler: 'umbrella', drips: 'umbrella', thunder: 'heart', owl: 'heart', fireworks: 'heart', sneeze: 'tissue', pollen: 'tissue',
-  kitten: 'hand', ball: 'hand', child: 'bubbles', bird: 'hand', acorn: 'hand', snowslide: 'jar', frost: 'blanket', moths: 'lantern',
+  kitten: 'hand', ball: 'hand', child: 'bubbles', bird: 'hand', acorn: 'hand', snowslide: 'jar', frost: 'blanket', moths: 'lantern', grasshopper: 'hand',
 };
 
 export class Hud {
@@ -159,5 +159,21 @@ export class Hud {
     $('tray').innerHTML = '';
     this.clearMarks();
     $('bubble').classList.remove('show');
+    this.point(null);
+  }
+
+  /** Dot's pointer (the tutorial): she bobs just above a spot on the screen (CSS pixels); null sends her away. */
+  point(x: number | null, y = 0): void {
+    let p = document.getElementById('pointer');
+    if (!p) {
+      if (x === null) return;
+      p = document.createElement('div');
+      p.id = 'pointer';
+      p.innerHTML = `<div class="bob">${icon('ladybug', 34)}<i></i></div>`;
+      document.body.appendChild(p);
+    }
+    if (x === null) { p.classList.remove('show'); return; }
+    p.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    p.classList.add('show');
   }
 }

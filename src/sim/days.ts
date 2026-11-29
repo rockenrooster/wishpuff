@@ -256,6 +256,15 @@ function compose(w: number, n: number, name: string, story: string): DayDef {
     }
     // always one kind visitor
     if (!events.some((e) => e.kind === 'butterfly' || e.kind === 'bee')) events.push({ t: r2(seconds * 0.45), kind: r() < 0.5 ? 'butterfly' : 'bee', side: r() < 0.5 ? -1 : 1 });
+    // later friends and hoppers, on their own dice (so every other event of the Day stays as it was):
+    // Wiggles in the garden and the woods, Bristle at dusk and at night, grasshoppers on the windy meadow, goldfinches
+    const rx = rng(seed ^ 0x5bd1e995);
+    const sd = () => (rx() < 0.5 ? -1 : 1);
+    if ((w === 2 || w === 4) && rx() < 0.4) events.push({ t: r2(seconds * (0.3 + rx() * 0.3)), kind: 'worm', side: sd() });
+    if ((w === 4 && night) || (w === 2 && stage === 'closing')) events.push({ t: r2(seconds * (0.5 + rx() * 0.2)), kind: 'hedgehog', side: sd() });
+    if (w === 3 && n === 10) for (const f of [0.22, 0.48, 0.74]) events.push({ t: r2(seconds * f), kind: 'grasshopper', side: sd() });
+    else if (w === 3 && stage === 'puff' && n > 10 && n < 20 && rx() < 0.35) events.push({ t: r2(seconds * (0.35 + rx() * 0.4)), kind: 'grasshopper', side: sd() });
+    if (w === 3 && n === 8 && !events.some((e) => e.kind === 'bird')) events.push({ t: r2(seconds * 0.4), kind: 'bird', side: sd() });
     events.sort((a, b) => a.t - b.t);
   }
   const evs = hand?.events ?? events;
@@ -335,13 +344,67 @@ export function gentle(def: DayDef): DayDef {
   return { ...def, events, gentle: true };
 }
 
+/** The Daily Dew's twists (PLAN.md section 15): each date gets one, in turn. */
+export const TWISTS = [
+  { id: 'gusty', name: 'Gusty day', story: 'Every gust is a little stronger today.' },
+  { id: 'sneezy', name: 'Double sneezes', story: 'Pollen everywhere: every sneeze comes twice!' },
+  { id: 'hands', name: 'Only hands', story: 'No tools today: just your hands, water and tea.' },
+  { id: 'visitors', name: 'Visiting day', story: 'Butterflies and bees keep dropping by.' },
+  { id: 'topsy', name: 'Topsy-turvy wind', story: 'The wind keeps changing its mind!' },
+] as const;
+/** The rare Dandeling colour a date's first clear plants: silver, moonglow or rainbow, and golden now and then. */
+export function dailyColour(dateKey: number): number {
+  return [9, 8, 10, 9, 10, 8, 9, 11][dateKey % 8];
+}
+
 export function dailyDay(dateKey: number): DayDef {
   const r = rng(dateKey * 2654435761);
   const w = 2 + Math.floor(r() * 4);
   const n = 10 + Math.floor(r() * 9);
   const base = compose(w, n, 'Daily Dew', '');
-  const twists = ['A gusty one!', 'Lots of visitors today.', 'The weather cannot make up its mind.', 'Busy, busy, busy.', 'A sleepy, windy day.'];
-  return { ...base, id: `daily-${dateKey}`, name: 'Daily Dew', story: twists[dateKey % twists.length], n: 0 };
+  const tw = TWISTS[dateKey % TWISTS.length];
+  const R = rng(dateKey * 40503 + 7);
+  const T = base.seconds;
+  const side = () => (R() < 0.5 ? -1 : 1);
+  const WINDY = new Set<EventKind>(['gust', 'wind', 'swirl', 'draft', 'colddraft']);
+  let events: EventDef[] = base.events.map((e) => ({ ...e }));
+  let tasks = base.tasks;
+  const first: ToolId[] = [];
+  if (tw.id === 'gusty') {
+    events = events.map((e) => (WINDY.has(e.kind) ? { ...e, power: r2(Math.min(1.4, (e.power ?? 1) * 1.15)) } : e));
+    if (!events.some((e) => e.kind === 'gust')) for (const f of [0.3, 0.62]) events.push({ t: r2(T * f), kind: 'gust', side: side(), power: 0.95 });
+    first.push('shield');
+  } else if (tw.id === 'sneezy') {
+    if (!events.some((e) => e.kind === 'sneeze')) for (const f of [0.25, 0.5, 0.75]) events.push({ t: r2(T * f), kind: 'sneeze' });
+    for (const e of events.filter((x) => x.kind === 'sneeze')) events.push({ t: r2(e.t + 3.5), kind: 'sneeze' });
+    first.push('tissue');
+  } else if (tw.id === 'hands') {
+    // only what hands (cupping, flicking, petting, the watering can) can answer
+    const HANDY = new Set<EventKind>(['breeze', 'gust', 'wind', 'draft', 'colddraft', 'rain', 'aphids', 'ants', 'fly', 'moths', 'bee', 'butterfly', 'bird',
+      'ball', 'kitten', 'child', 'squirrel', 'mouse', 'snail', 'caterpillar', 'frog', 'acorn', 'thunder', 'owl', 'fireworks', 'hiccups', 'fog', 'static', 'heat', 'sprinkler']);
+    events = events.filter((e) => HANDY.has(e.kind));
+    tasks = base.stage === 'puff' ? [{ kind: 'keep', n: 70 }, { kind: 'water', n: 2 }] : [{ kind: 'pet', n: 4 }, { kind: 'water', n: 2 }];
+  } else if (tw.id === 'visitors') {
+    for (const f of [0.2, 0.45, 0.7]) events.push({ t: r2(T * f + 1.5), kind: 'butterfly', side: side() });
+    events.push({ t: r2(T * 0.58), kind: 'bee', side: side() });
+  } else {
+    // topsy-turvy: every gust, wind and draft comes back from the other side
+    for (const e of events.filter((x) => x.side && (x.kind === 'gust' || x.kind === 'wind' || x.kind === 'draft'))) {
+      events.push({ ...e, t: r2(e.t + (e.kind === 'gust' ? 2.6 : (e.dur ?? 6) + 1.5)), side: -e.side!, power: r2((e.power ?? 1) * 0.8) });
+    }
+    first.push('shield');
+  }
+  events = events.filter((e) => e.t < T - 4).sort((a, b) => a.t - b.t);
+  // the tray: water and food, the twist's own tool, then what the Day's events need
+  let tools: ToolId[] = ['water', 'food'];
+  if (tw.id !== 'hands') {
+    const want: ToolId[] = [...first];
+    for (const e of events) want.push(...(ANSWERS[e.kind] ?? []));
+    if (base.stage === 'puff') want.push('jar');
+    if (base.night) want.push('lantern');
+    for (const t of want) if (unlocked(t, w, n) && !tools.includes(t) && tools.length < 6) tools.push(t);
+  } else tools = ['water', 'food'];
+  return { ...base, id: `daily-${dateKey}`, name: 'Daily Dew', story: tw.story, twist: tw.name, n: 0, events, tasks, tools };
 }
 
 /** Storm Watch: an endless Day; its events are added as it runs (play.ts). */

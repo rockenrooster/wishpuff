@@ -50,7 +50,7 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
       if (now - seen.get(th.id)! < react * (0.8 + 0.6 * ((th.id * 0.618) % 1))) continue;
       if (!seen.has(-th.id)) { seen.set(-th.id, 1); if (r() < (careful ? 0.03 : 0.2)) ignores.add(th.id); }
       if (ignores.has(th.id)) continue;
-      if (handled.has(th.id) && th.kind !== 'aphids' && th.kind !== 'ants' && th.kind !== 'bird' && th.kind !== 'fly' && th.kind !== 'moths' && th.kind !== 'bee') continue;
+      if (handled.has(th.id) && th.kind !== 'aphids' && th.kind !== 'ants' && th.kind !== 'bird' && th.kind !== 'fly' && th.kind !== 'moths' && th.kind !== 'bee' && th.kind !== 'grasshopper') continue;
       act(th);
     }
     // needs
@@ -63,7 +63,7 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
       if (Math.abs(day.potX - beamX) > (careful ? 0.25 : 0.6)) day.dragPot(day.potX + Math.sign(beamX - day.potX) * dt * 1.5);
     }
     // calm moments: pet her gently (careful), the novice sometimes strokes too fast
-    const busy = day.threats.some((t) => t.phase !== 'done' && t.t >= 0 && t.kind !== 'butterfly' && t.kind !== 'bee' && t.kind !== 'breeze' && t.kind !== 'fog' && t.kind !== 'ladyfriend');
+    const busy = day.threats.some((t) => t.phase !== 'done' && t.t >= 0 && t.kind !== 'butterfly' && t.kind !== 'bee' && t.kind !== 'breeze' && t.kind !== 'fog' && t.kind !== 'ladyfriend' && t.kind !== 'worm' && t.kind !== 'hedgehog');
     const statik = day.threats.some((t) => t.kind === 'static' && t.phase === 'act');
     if (petting > 0) {
       petting -= dt;
@@ -164,6 +164,9 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
         break;
       case 'bee':
         if (th.phase === 'act' && !th.saved && def.stage !== 'bloom' && r() < 0.03) day.tap(1.9, 0.6);
+        break;
+      case 'grasshopper':
+        if (th.phase === 'act' && th.t > 0.3 && th.t < 2.6 && r() < (careful ? 0.1 : 0.035)) day.tap(th.x, th.y);
         break;
       case 'frost':
         if (has('blanket') && !day.blanket) { day.toggle('blanket'); blanketOn = true; }

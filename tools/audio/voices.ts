@@ -11,7 +11,7 @@ const V = {
   ee: [420, 3150, 3950], ih: [540, 2650, 3700], eh: [720, 2450, 3600], ah: [1000, 1650, 3350],
   oh: [660, 1150, 3200], oo: [430, 1050, 3100], uh: [760, 1400, 3300], mm: [320, 1250, 3000],
 } as const;
-type Vowel = keyof typeof V;
+export type Vowel = keyof typeof V;
 const glide = (a: Vowel, b: Vowel, k: 0 | 1 | 2, dur: number, at = 0.5): Fn => (t) => {
   const u = Math.min(1, Math.max(0, (t / dur - (1 - at) * 0.5) / Math.max(0.05, at)));
   const s = u * u * (3 - 2 * u);
@@ -20,7 +20,7 @@ const glide = (a: Vowel, b: Vowel, k: 0 | 1 | 2, dur: number, at = 0.5): Fn => (
 const env = (dur: number, attack = 0.012, release = 0.05): Fn => (t) => (t < attack ? t / attack : t > dur - release ? Math.max(0, (dur - t) / release) : 1);
 
 /** one syllable into `out` */
-function syl(out: Buf, start: number, dur: number, a: Vowel, b: Vowel, f0: Fn, amp = 1, breath = 0.14, seed = 1, nasal = false): void {
+export function syl(out: Buf, start: number, dur: number, a: Vowel, b: Vowel, f0: Fn, amp = 1, breath = 0.14, seed = 1, nasal = false): void {
   const tmp = buf(dur + 0.05);
   voice(tmp, { start: 0, dur, f0, f1: glide(a, b, 0, dur), f2: glide(a, b, 1, dur), f3: glide(a, b, 2, dur), amp: (t) => env(dur)(t) * amp, breath, seed });
   if (nasal) biquad(tmp, 'lp', 1100, 0.7);
@@ -28,7 +28,7 @@ function syl(out: Buf, start: number, dur: number, a: Vowel, b: Vowel, f0: Fn, a
   for (let i = 0; i < tmp.length && i0 + i < out.length; i++) out[i0 + i] += tmp[i];
 }
 /** an "h": a breath of noise */
-function aspirate(out: Buf, start: number, dur: number, amp: number, seed: number, hz = 2400): void {
+export function aspirate(out: Buf, start: number, dur: number, amp: number, seed: number, hz = 2400): void {
   const tmp = buf(dur);
   noise(tmp, { dur, amp: (t) => Math.sin(Math.PI * Math.min(1, t / dur)) * amp, seed });
   biquad(tmp, 'bp', hz, 1.2);
@@ -36,7 +36,7 @@ function aspirate(out: Buf, start: number, dur: number, amp: number, seed: numbe
   for (let i = 0; i < tmp.length && i0 + i < out.length; i++) out[i0 + i] += tmp[i];
 }
 
-const P = (base: number, v: number) => base * 2 ** (((v * 5) % 7 - 3) / 24); // each variant a little higher or lower
+export const P = (base: number, v: number) => base * 2 ** (((v * 5) % 7 - 3) / 24); // each variant a little higher or lower
 
 export const VOICES: Recipe[] = [
   {

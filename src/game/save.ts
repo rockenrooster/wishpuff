@@ -16,11 +16,11 @@ export interface Save {
   days: Record<string, DayRecord>;
   wishes: number;
   owned: { outfit: string[]; pot: string[]; toy: string[] };
-  wearing: { hat: string; pot: string; face: string };
+  wearing: { hat: string; pot: string; face: string; neck: string };
   friends: string[];
   diary: string[];
   goals: Record<string, number>;
-  meadow: { plants: { id: number; colour: number; x: number; z: number; born: number; name?: string; hat?: string; face?: string }[]; next: number };
+  meadow: { plants: { id: number; colour: number; x: number; z: number; born: number; name?: string; hat?: string; face?: string; neck?: string }[]; next: number };
   daily: { day: number; done: boolean };
   storm: { best: number };
   flags: Record<string, boolean | number>;
@@ -33,7 +33,7 @@ export interface Save {
 export function freshSave(): Save {
   return {
     v: 1, name: 'Puff', days: {}, wishes: 0,
-    owned: { outfit: [], pot: ['terracotta'], toy: [] }, wearing: { hat: '', pot: 'terracotta', face: '' },
+    owned: { outfit: [], pot: ['terracotta'], toy: [] }, wearing: { hat: '', pot: 'terracotta', face: '', neck: '' },
     friends: [], diary: [], goals: {}, meadow: { plants: [], next: 1 }, daily: { day: 0, done: false }, storm: { best: 0 },
     flags: {}, stats: {},
     settings: { music: 0.7, sfx: 0.85, haptics: true, tier: 'auto', reducedMotion: null, mic: false, leftHanded: false, gentle: false },

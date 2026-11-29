@@ -105,6 +105,45 @@ update" against build-8.
   crown, mushroom, "wish!"); pick one, tap the photo, Undo; Save keeps it as a new photo (`photos.ts`).
 - Checked on the emulator: every toy, both decorated prints, the save.
 
-**Not done / next (the owner's playtest decides):** the owner's ears on the sound (voice character, music mix,
-the music box and chime); the difficulty after real play; scarves/bows for Dandelings; moving stickers after placing
-them; the second 12R install (not asked); Google Play is out of scope.
+## 2026-11-29 (day): finishing the plan (the owner: "Yes we should finish the project")
+
+Everything PLAN.md section 19 counts is now there (25 outfits, 17 pots, 10 toys, 12 colours, 20 stickers, 8 frames,
+40 goals, 20 critters, 9 pieces of music, 128 sounds):
+- **A third wardrobe slot, the neck** (`buildNeck` in `wardrobe.ts`, placed where her stem meets her head; Dot's Shop
+  has a Neck tab, the Meadow's dress-up bar has them too): stripy scarf, polka bow tie, dew pearl necklace, ladybug
+  wings. **4 more hats**: straw boater, star clip, yellow rain hat (a sou'wester; a hood hid in her fluff), cosy
+  headphones. **7 more pots**: dotty tin can, watering can, seashell (with a starfish), teapot, birdhouse,
+  wheelbarrow, snow globe (with a snowman). Now 17 hats + 4 glasses + 4 neck = 25 outfits, 17 pots.
+- **Daily Dew twists** (`TWISTS`, `dailyDay` in `days.ts`), one a date in turn: Gusty day, Double sneezes, Only hands,
+  Visiting day, Topsy-turvy wind; the tray always holds what the twist needs. The first clear **with a star** gives
+  +100 wishes and **a rare seed** (`dailyColour`: silver, moonglow, rainbow, golden now and then) planted in the
+  Meadow. `node tools/dailycheck.ts 40` and a test: careful 2-3 stars, novice 1-3 on every twist.
+- **New critters** (`actors.ts`, sim `day.ts`, `play.ts`): **Wiggles the earthworm** (pops out of her soil: food and
+  joy; garden and woods), **Bristle the hedgehog** (trundles by at dusk and at night, curls up: joy), **the
+  grasshopper** (three big hops from its side, the last a jolt on the pot rim; flick it mid-hop or shield that side;
+  World 3, Day 10 "Grasshopper Hop" has three), **goldfinches** (the windy meadow's birds, gold with a red face). They
+  join Days on their own dice, so every other event stays where it was; the bot still gets 2-3 stars (careful).
+  Friends: 14 (Wiggles and Bristle added). 20 critters.
+- **The Meadow**: friends visit on their own (Bumble the bee hovers over three Dandelings, Dot sits on one, Shelly the
+  snail crawls along the front, and once met Pip hops about, Wiggles pops up, Bristle comes at night); **swipe up on
+  a puff to blow it**: its seeds drift away (the stage's flying seeds), up to three new Dandelings sprout (past the
+  cap: Wishes), it goes back to bud. Its own ambience day and night (birds; crickets).
+- **The Album has tabs**: Seasons, Friends, Diary (**the weather diary**: everything she has lived through, one of
+  each, 43 kinds), Things (every hat, glasses, neck thing and pot, owned ones bright), Photos, Goals.
+- **Settings**: Credits, and Start over (asks first; keeps the settings; clears Days, Wishes, Dandelings, things,
+  goals and photos).
+- **Stickers can be dragged** after placing them (press on one to move it).
+- **The tutorial pointer** (PLAN.md section 17): on each teaching Day Dot bobs over what its tip is about (the new
+  tool, her head, the pot, the first bug, the open window, a seed in the air, the side to cup, an acorn's shadow)
+  until it is done once (`POINT` in `play.ts`).
+- **Music**: three new pieces, `music.meadow` (a waltz with the Dandelings' choir), `music.wish` (slow, starry) and
+  `music.flight` (up and away), each with the four stems.
+- **Sounds**: 49 more (`tools/audio/extra.ts`): the new critters, the Meadow visitors, blowing a puff, planting, the
+  toys (kite, pinwheel, sun lamp, fireflies, rainbow), dressing (fabric, glasses, wings, pearls), pots, more of her
+  voice (wow, whee, hehe, mwah, nom, brr, aww, hmm, ouch, snore) and the Dandelings' tiny voices, and the interface
+  (open, close, tabs, toggles, buy, wear, goal, sticker, shutter, nope, reset), the rare seed and the twist.
+  `node tools/audio/bake.ts missing` bakes only new files; `node tools/audio/specs.ts <ids>` draws spectrograms.
+  Still never listened to on the PC: loudness numbers and spectrograms only.
+
+**Not done / next (the owner's playtest decides):** the owner's ears on all the sound (voice character, music mix);
+the difficulty after real play; installing on a phone (only when asked); Google Play is out of scope.

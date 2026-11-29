@@ -11,7 +11,15 @@ const st = (s: Save, k: string) => s.stats[k] ?? 0;
 const named = (s: Save) => s.meadow.plants.filter((p) => p.name).length;
 const colours = (s: Save) => new Set(s.meadow.plants.map((p) => p.colour)).size;
 const wishesMade = (s: Save) => [1, 2, 3, 4, 5].filter((w) => s.flags[`wish_w${w}`] !== undefined).length;
-const FRIEND_KINDS = ['ladybug', 'bee', 'butterfly', 'kitten', 'bird', 'snail', 'frog', 'squirrel', 'owl', 'moths', 'mouse', 'aphids'];
+/** the critters she meets become friends (PLAN.md section 14) */
+export const FRIENDS = [
+  { kind: 'ladybug', name: 'Dot', what: 'ladybug' }, { kind: 'bee', name: 'Bumble', what: 'bee' }, { kind: 'butterfly', name: 'Flutter', what: 'butterfly' },
+  { kind: 'kitten', name: 'Mochi', what: 'kitten' }, { kind: 'bird', name: 'Pip', what: 'sparrow' }, { kind: 'snail', name: 'Shelly', what: 'snail' },
+  { kind: 'frog', name: 'Ribbit', what: 'frog' }, { kind: 'squirrel', name: 'Acorn', what: 'squirrel' }, { kind: 'owl', name: 'Hoot', what: 'owl' },
+  { kind: 'moths', name: 'Lumi', what: 'moth' }, { kind: 'mouse', name: 'Nibbles', what: 'mouse' }, { kind: 'aphids', name: 'Sprout', what: 'aphid (a cheeky one)' },
+  { kind: 'worm', name: 'Wiggles', what: 'earthworm' }, { kind: 'hedgehog', name: 'Bristle', what: 'hedgehog' },
+];
+const FRIEND_KINDS = FRIENDS.map((f) => f.kind);
 const friends = (s: Save) => FRIEND_KINDS.filter((k) => s.diary.includes(k)).length;
 
 export const GOALS: Goal[] = [
@@ -40,9 +48,9 @@ export const GOALS: Goal[] = [
   { id: 'colours6', name: 'Colour Hunter', text: 'Find 6 Dandeling colours', wishes: 100, ok: (s) => colours(s) >= 6 },
   { id: 'colours12', name: 'Rainbow Keeper', text: 'Find all 12 Dandeling colours', wishes: 400, ok: (s) => colours(s) >= 12 },
   { id: 'names5', name: 'Name Giver', text: 'Name 5 Dandelings', wishes: 60, ok: (s) => named(s) >= 5 },
-  { id: 'hats5', name: 'Hat Lover', text: 'Own 5 hats or glasses', wishes: 120, ok: (s) => s.owned.outfit.length >= 5 },
+  { id: 'hats5', name: 'Hat Lover', text: 'Own 5 things to wear', wishes: 120, ok: (s) => s.owned.outfit.length >= 5 },
   { id: 'pots4', name: 'Potter', text: 'Own 4 pots', wishes: 120, ok: (s) => s.owned.pot.length >= 4 },
-  { id: 'dress10', name: 'Tiny Tailor', text: 'Dress up 10 Dandelings', wishes: 80, ok: (s) => s.meadow.plants.filter((p) => p.hat || p.face).length >= 10 },
+  { id: 'dress10', name: 'Tiny Tailor', text: 'Dress up 10 Dandelings', wishes: 80, ok: (s) => s.meadow.plants.filter((p) => p.hat || p.face || p.neck).length >= 10 },
   { id: 'photos10', name: 'Shutterbug', text: 'Take 10 photos', wishes: 80, ok: (s) => st(s, 'photos') >= 10 },
   { id: 'daily5', name: 'Morning Dew', text: 'Finish 5 Daily Dews', wishes: 150, ok: (s) => st(s, 'dailies') >= 5 },
   { id: 'storm2', name: 'Storm Chaser', text: 'Last 2 minutes in Storm Watch', wishes: 100, ok: (s) => s.storm.best >= 120 },
@@ -53,7 +61,7 @@ export const GOALS: Goal[] = [
   { id: 'w4', name: 'Autumn', text: 'Finish the Rainy Woods', wishes: 250, ok: (_s, x) => x.worldDone(4) },
   { id: 'w5', name: 'The Great Wish', text: 'Finish the Frosty Greenhouse', wishes: 400, ok: (_s, x) => x.worldDone(5) },
   { id: 'friends6', name: 'Friend Maker', text: 'Meet 6 friends', wishes: 100, ok: (s) => friends(s) >= 6 },
-  { id: 'friends12', name: 'Everyone Loves Her', text: 'Meet all 12 friends', wishes: 300, ok: (s) => friends(s) >= 12 },
+  { id: 'friends12', name: 'Everyone Loves Her', text: `Meet all ${FRIENDS.length} friends`, wishes: 300, ok: (s) => friends(s) >= FRIENDS.length },
   { id: 'free5', name: 'Free Spirit', text: 'Take 5 free flights from the Meadow', wishes: 150, ok: (s) => st(s, 'flights') >= 5 },
 ];
 

@@ -107,7 +107,7 @@ export class Play {
     this.hud.onPause = () => this.onPause();
     this.hud.setTool('hand');
     this.hud.setCount('food', def.tools.includes('food') ? this.day.feedsLeft : null);
-    this.audio.startMusic(`music.w${def.world}`);
+    this.audio.startMusic(def.stage === 'wish' ? 'music.wish' : `music.w${def.world}`);
     this.audio.setStems({ calm: 1, sparkle: 0.6, tension: 0, night: def.night ? 1 : 0 });
     if (def.tip) window.setTimeout(() => this.hud.say(def.tip!, 6500), 900);
   }
@@ -124,6 +124,56 @@ export class Play {
   }
 
   /** where a world point is on screen, 0..1 from the top */
+  /** a world point on the screen, in CSS pixels */
+  private screenAt(x: number, y: number, z = 0): [number, number] {
+    this.v3.set(x, y, z).project(this.stage.camera);
+    const r = this.stage.renderer.domElement.getBoundingClientRect();
+    return [r.left + ((this.v3.x + 1) / 2) * r.width, r.top + ((1 - this.v3.y) / 2) * r.height];
+  }
+
+  /**
+   * The tutorial (PLAN.md section 17): on a teaching Day, Dot points at what its tip is about (a tool, her head, the
+   * pot, the first bug, an open window, a seed in the air, the side to cup, an acorn's shadow) until it is done once.
+   */
+  private tutorial(): void {
+    const want = POINT[this.def.id];
+    if (!want || this.tutDone || this.over) return;
+    const d = this.day;
+    const head = d.head;
+    let at: [number, number] | null = null;
+    if (want.startsWith('tool:')) {
+      const b = document.querySelector<HTMLElement>(`#tray [data-t="${want.slice(5)}"]`);
+      if (b) { const r = b.getBoundingClientRect(); at = [r.left + r.width / 2, r.top + 6]; }
+    } else if (want === 'head') {
+      at = this.screenAt(head.x, head.y + 0.25, head.z + 0.2);
+      if ((d.counts.pet ?? 0) > 0) this.tutDone = true;
+    } else if (want === 'pot') {
+      at = this.screenAt(d.potX, 0.45, 0.4);
+      if (Math.abs(d.potX - this.tutPot) > 0.2) this.tutDone = true;
+    } else if (want === 'bug') {
+      const th = d.threats.find((x) => (x.kind === 'fly' || x.kind === 'aphids') && x.phase === 'act' && x.t >= 0);
+      if (th) at = this.screenAt(th.x, th.y, 0.3);
+      if ((d.counts.shoo ?? 0) > 0) this.tutDone = true;
+    } else if (want === 'window') {
+      const k = d.windows.findIndex((w) => w > 0.3);
+      if (k >= 0) at = this.screenAt(k ? 1.45 : -1.45, 1.7, 0);
+      if ((d.counts.window ?? 0) > 0) this.tutDone = true;
+    } else if (want === 'flyer') {
+      const f = d.flyers.find((x) => x.alive);
+      if (f) at = this.screenAt(f.x, f.y, f.z);
+      if (d.caught > 0) this.tutDone = true;
+    } else if (want === 'side') {
+      const th = d.threats.find((x) => (x.kind === 'gust' || x.kind === 'draft' || x.kind === 'kitten') && x.phase !== 'done' && x.t >= 0);
+      if (th) at = this.screenAt(head.x + th.side * 0.9, head.y - 0.15, 0.3);
+      if (d.hands.side !== 0) this.tutDone = true;
+    } else if (want === 'acorn') {
+      const th = d.threats.find((x) => x.kind === 'acorn' && x.phase === 'warn' && x.t >= 0);
+      if (th) at = this.screenAt(th.x, head.y + 0.8, 0.2);
+      if (this.batted) this.tutDone = true;
+    }
+    this.hud.point(this.tutDone || !at || d.t < 1.6 || this.paused ? null : at[0], at ? at[1] : 0);
+  }
+
   private screenY(x: number, y: number, z = 0): number {
     this.v3.set(x, y, z).project(this.stage.camera);
     return (1 - this.v3.y) / 2;
@@ -131,6 +181,7 @@ export class Play {
 
   pickTool(t: ToolId | 'huddle'): void {
     if (this.over || this.paused) return;
+    if (POINT[this.def.id] === 'tool:' + t) { this.tutDone = true; this.hud.point(null); }
     const d = this.day;
     this.audio.play('ui.tap');
     this.haptics.pulse(8);
@@ -203,6 +254,7 @@ export class Play {
     this.time = time;
     const d = this.day;
     const st = this.stage;
+    this.tutorial();
     // the hand held still beside her: cup her on that side
     const p = this.pointer;
     if (p && this.tool === 'hand' && !p.pot && !p.cupping && !p.moved && this.time - p.t0 > 0.16) {
@@ -377,7 +429,7 @@ export class Play {
       case 'drink': st.anim.play('drink'); this.sound('vox.mmm', {}, 1.5); break;
       case 'sputter': this.sound('vox.sputter', {}, 0.8); if (!st.anim.busy()) st.anim.play('startle'); break;
       case 'puddle': this.hud.toast('Too much water!'); this.sound('sfx.squelch'); break;
-      case 'feed': this.vfx.emit('compost', at(d.potX, POT.soil, 0.2)); this.sound('sfx.compost'); st.anim.play('eat'); this.sound('vox.yay', { delay: 0.4 }); break;
+      case 'feed': this.vfx.emit('compost', at(d.potX, POT.soil, 0.2)); this.sound('sfx.compost'); st.anim.play('eat'); this.sound('vox.nom', { delay: 0.35 }); break;
       case 'jarOn': this.sound('sfx.jar.down'); this.haptics.pulse(20); this.refreshTray(); break;
       case 'jarOff': this.sound('sfx.jar.up'); this.refreshTray(); break;
       case 'jarKnock': this.sound('sfx.jar.knock'); this.hud.toast('She needs some air!'); break;
@@ -403,16 +455,26 @@ export class Play {
       case 'doorOpen': this.stage.set && (this.stage.set.open[0] = 1); this.sound('sfx.window.open'); break;
       case 'doorClose': this.stage.set && (this.stage.set.open[0] = 0); this.sound('sfx.window.close'); break;
       case 'sprinklerOff': this.sound('sfx.tap'); break;
+      case 'boingHop': this.sound('sfx.grasshopper.boing', { pan: (e.side ?? 0) * 0.6, gain: 0.8 }); break;
+      case 'boing': this.sound('sfx.bonk'); this.sound('vox.ouch', { delay: 0.05 }); this.vfx.emit('bonk', at(d.head.x + (e.side ?? 0) * 0.6, d.head.y - 0.3)); this.shake(0.12); this.haptics.pulse([20, 30]); st.anim.play('startle'); break;
+      case 'wormUp':
+        this.sound('sfx.worm.pop');
+        this.vfx.emit('sparkles', at(d.potX, 0.85, 0.3), { scale: 0.6 });
+        if (!this.metWorm) { this.metWorm = true; this.hud.say('Wiggles the earthworm! She loosens the soil: a treat for her roots.', 4500); }
+        window.setTimeout(() => this.sound('vox.hehe'), 900);
+        window.setTimeout(() => this.sound('sfx.worm.wiggle'), 1700);
+        break;
+      case 'curl': this.sound('sfx.hedgehog.curl'); this.vfx.emit('hearts', at(d.potX + 1.2, 0.6, 0.8), { scale: 0.6 }); this.sound('vox.aww', { delay: 0.5 }); break;
       case 'land': this.sound('vox.ooh'); this.vfx.emit('hearts', at()); break;
       case 'bump': this.sound('sfx.bump', {}, 0.3); break;
-      case 'birdLand': this.sound('sfx.bird.chirp'); break;
+      case 'birdLand': this.sound(this.def.world === 3 ? 'sfx.goldfinch' : 'sfx.bird.chirp'); break;
       case 'hop': this.sound('sfx.bird.hop', { gain: 0.6 }); break;
       case 'peck': this.sound('sfx.bird.peck'); st.anim.play('startle'); break;
       case 'beeCalled': this.sound('vox.ooh'); break;
       case 'swat': this.sound(e.kind === 'kitten' ? 'sfx.swat' : 'sfx.bonk'); this.vfx.emit('bonk', at(d.head.x + (e.side ?? 0) * 0.6, d.head.y)); this.shake(0.15); this.haptics.pulse([20, 30, 40]); st.anim.play('startle'); break;
       case 'blocked': this.sound('sfx.blocked'); this.vfx.emit('stars', at(d.head.x + (e.side ?? 0) * 0.9, d.head.y), { scale: 0.5 }); break;
       case 'thump': this.sound('sfx.thump'); this.shake(0.15); this.haptics.pulse(40); st.anim.play('startle'); break;
-      case 'batted': this.sound('sfx.flick'); this.vfx.emit('stars', at(e.x, e.y, 0.3), { scale: 0.4 }); break;
+      case 'batted': this.batted = true; this.sound('sfx.flick'); this.vfx.emit('stars', at(e.x, e.y, 0.3), { scale: 0.4 }); break;
       case 'drip': this.sound('sfx.drip'); break;
       case 'dripCaught': this.sound('sfx.catch', { semi: -5 }); break;
       case 'needLow': this.hud.toast({ water: 'She is thirsty!', sun: 'She needs some sun', food: 'She is hungry', joy: 'She feels sad...' }[e.kind as string] ?? ''); this.sound('vox.uhoh'); break;
@@ -432,6 +494,7 @@ export class Play {
     if (k === 'hail') this.sound('sfx.hail.start');
     if (k === 'acorn' || k === 'snowslide') this.sound('sfx.creak');
     if (k === 'owl') this.sound('sfx.owl', { gain: 0.5 });
+    if (k === 'grasshopper') this.sound('sfx.grasshopper.chirp', { pan });
     if (k === 'fireworks') this.sound('sfx.firework.whistle', { pan: Math.random() - 0.5 });
     if (this.day.threats.filter((t) => t.phase !== 'done').length > 0) this.audio.setStems({ tension: 1 }, 1.2);
   }
@@ -450,17 +513,27 @@ export class Play {
     if (k === 'butterfly') this.sound('sfx.flutter');
     if (k === 'bee') this.audio.loop('sfx.bee', 0.8);
     if (k === 'fly' || k === 'moths') this.audio.loop('sfx.fly', 0.6);
-    if (k === 'bird') this.sound('sfx.bird.chirp', { pan });
+    if (k === 'bird') this.sound(this.def.world === 3 ? 'sfx.goldfinch' : 'sfx.bird.chirp', { pan });
+    if (k === 'frost' || k === 'colddraft') this.sound('vox.brr', { delay: 0.7 });
+    if (k === 'hedgehog') {
+      this.sound('sfx.hedgehog.snuffle', { pan });
+      if (!this.metHedgehog) { this.metHedgehog = true; this.hud.say('Bristle the hedgehog has come to say goodnight.', 4000); }
+    }
   }
 
   private onEnd2(e: SimEvent): void {
     const k = e.kind!;
     if (k === 'bee' && !this.day.threats.some((t) => t.kind === 'bee' && t.phase !== 'done')) this.audio.loop('sfx.bee', 0);
     if ((k === 'fly' || k === 'moths') && !this.day.threats.some((t) => (t.kind === 'fly' || t.kind === 'moths') && t.phase !== 'done')) this.audio.loop('sfx.fly', 0);
-    const live = this.day.threats.some((t) => t.phase !== 'done' && !['butterfly', 'bee', 'breeze', 'fog', 'ladyfriend'].includes(t.kind));
+    const live = this.day.threats.some((t) => t.phase !== 'done' && !['butterfly', 'bee', 'breeze', 'fog', 'ladyfriend', 'worm', 'hedgehog'].includes(t.kind));
     if (!live) this.audio.setStems({ tension: 0 }, 3);
   }
 
+  private metWorm = false;
+  private tutDone = false;
+  private tutPot = 0;
+  private batted = false;
+  private metHedgehog = false;
   private shakeK = 0;
   private shake(k: number): void {
     if (!this.reducedMotion) this.shakeK = Math.max(this.shakeK, k);
@@ -642,7 +715,7 @@ export class Play {
     const seen = new Set<number>();
     for (const th of d.threats) {
       seen.add(th.id);
-      const kind = ACTOR_OF[th.kind];
+      const kind = th.kind === 'bird' && this.def.world === 3 ? 'goldfinch' : ACTOR_OF[th.kind];
       // markers for what is coming
       const markOn = th.phase === 'warn' && th.t >= 0 && th.warn > 0.3 && th.kind !== 'sneeze';
       this.hud.mark(th.id, th.kind, th.side, th.kind === 'kitten' || th.kind === 'bird' ? 0.62 : this.screenY(head.x, head.y), th.phase === 'warn' ? th.t / th.warn : 1, markOn);
@@ -666,7 +739,7 @@ export class Play {
       if (!kind) continue;
       // critters
       let a = this.actors.get(th.id);
-      if (!a && th.t >= 0 && (th.phase === 'act' || th.kind === 'kitten' || th.kind === 'child' || th.kind === 'owl' || th.kind === 'acorn')) {
+      if (!a && th.t >= 0 && (th.phase === 'act' || th.kind === 'kitten' || th.kind === 'child' || th.kind === 'owl' || th.kind === 'acorn' || th.kind === 'grasshopper')) {
         a = makeActor(this.stage.look, kind);
         this.stage.scene.add(a.group);
         this.actors.set(th.id, a);
@@ -771,6 +844,41 @@ export class Play {
         g.position.set(th.x, head.y + 0.9 - fall * 3 + (th.phase === 'done' ? -th.t * 2 : 0), 0.3);
         break;
       }
+      case 'grasshopper': {
+        // sits chirping at the side, then three big hops to her pot (back legs kick on each)
+        const sitting = th.phase === 'warn';
+        g.position.set(sitting ? d.potX + th.side * 2.9 : th.x, sitting ? 0.02 + Math.abs(Math.sin(time * 18)) * 0.01 : th.y, 0.55);
+        const u = (Math.max(0, th.t) % 0.9) / 0.9;
+        const flying = th.phase === 'act' && th.t < 2.7;
+        g.rotation.set(flying ? -0.5 + u : 0, -th.side * 1.1, 0);
+        const kick = flying ? Math.max(0, 1 - u * 3) : 0;
+        if (a.parts.legL) { a.parts.legL.rotation.x = -0.15 + kick * 1.3; a.parts.legR.rotation.x = -0.15 + kick * 1.3; }
+        g.scale.setScalar(1.7);
+        break;
+      }
+      case 'worm': {
+        // up out of the soil beside her stem: a wiggle, a sway, back down
+        const up = th.phase === 'act' ? Math.min(1, th.t / 0.6) * Math.min(1, Math.max(0, 7 - th.t) / 0.6) : 0;
+        g.position.set(th.x, 0.6, 0.2);
+        g.scale.setScalar(1.7);
+        for (let k = 0; k < 6; k++) {
+          const seg = a.parts['s' + k];
+          if (!seg) continue;
+          seg.position.set(Math.sin(time * 5 - k * 0.8) * 0.035 * (k / 5) * up, k * 0.065 * up, 0);
+        }
+        g.rotation.set(0, Math.sin(time * 1.3) * 0.4, Math.sin(time * 2.6) * 0.12 * up);
+        g.visible = up > 0.02;
+        break;
+      }
+      case 'hedgehog': {
+        // trundles in, sniffs, curls into a spiky ball for a moment, trundles off
+        const curl = th.t > 4 && th.t < 5.6 ? Math.sin(((th.t - 4) / 1.6) * Math.PI) : 0;
+        const moving = th.t < 3 || th.t > 7.5;
+        g.position.set(th.x, moving ? Math.abs(Math.sin(time * 9)) * 0.02 : 0, 0.75);
+        g.rotation.set(curl * 0.7, -th.side * (moving ? 1.35 : 0.35) + (moving ? 0 : Math.sin(time * 4) * 0.15), 0);
+        g.scale.set(1.5, 1.5 * (1 - curl * 0.25), 1.5 * (1 - curl * 0.12));
+        break;
+      }
       case 'owl': {
         g.position.set(th.side * 2.2, 3.4, -2);
         g.scale.setScalar(th.phase === 'done' ? Math.max(0, 1 - th.t * 2) : 1);
@@ -853,6 +961,7 @@ export class Play {
 
   pause(on: boolean): void {
     this.paused = on;
+    if (on) this.hud.point(null);
     if (on) { this.day.pour(null); this.pouring = false; this.pointer = null; this.day.cup(0); }
   }
 
@@ -873,8 +982,16 @@ export class Play {
   }
 }
 
+/** what Dot points at on each teaching Day (the tutorial) */
+const POINT: Record<string, string> = {
+  '1-01': 'tool:water', '1-02': 'pot', '1-03': 'head', '1-04': 'bug', '1-06': 'window', '1-07': 'flyer', '1-08': 'side', '1-09': 'side',
+  '1-10': 'tool:tissue', '1-11': 'tool:ladybug', '1-14': 'tool:jar', '2-08': 'tool:shield', '2-09': 'tool:umbrella', '3-05': 'tool:huddle',
+  '3-06': 'tool:song', '3-09': 'tool:bubbles', '3-11': 'tool:hat', '4-05': 'acorn', '4-06': 'tool:lantern', '5-04': 'tool:blanket',
+};
+
 /** which actor a threat shows as */
 const ACTOR_OF: Partial<Record<string, string>> = {
   aphids: 'aphid', ants: 'ant', fly: 'fly', moths: 'moth', butterfly: 'butterfly', bee: 'bee', bird: 'bird', kitten: 'kitten',
+  grasshopper: 'grasshopper', worm: 'worm', hedgehog: 'hedgehog',
   child: 'childhand', ball: 'ball', mouse: 'mouse', frog: 'frog', squirrel: 'squirrel', snail: 'snail', caterpillar: 'caterpillar', acorn: 'acorn', owl: 'owl',
 };

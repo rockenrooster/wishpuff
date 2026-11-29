@@ -9,18 +9,18 @@ const semis = (f: number, s: number) => f * 2 ** (s / 12);
 const dec = (len: number, shape = 6) => (t: number) => (t < 0.004 ? t / 0.004 : Math.exp(-((t - 0.004) / len) * shape));
 
 /** a little glass/bell tone */
-function bell(out: Buf, f: number, at: number, amp: number, len = 0.8): void {
+export function bell(out: Buf, f: number, at: number, amp: number, len = 0.8): void {
   modal(out, f, [[1, 1, len * 0.5], [2.01, 0.35, len * 0.25], [3.02, 0.12, len * 0.15], [4.17, 0.06, len * 0.1]], at, amp);
 }
 /** filtered noise with an envelope */
-function hiss(out: Buf, at: number, dur: number, amp: (t: number) => number, type: 'lp' | 'hp' | 'bp', hz: number | ((t: number) => number), q = 0.8, seed = 1, pink = false): void {
+export function hiss(out: Buf, at: number, dur: number, amp: (t: number) => number, type: 'lp' | 'hp' | 'bp', hz: number | ((t: number) => number), q = 0.8, seed = 1, pink = false): void {
   const tmp = buf(dur);
   noise(tmp, { dur, amp, seed, pink });
   biquad(tmp, type, hz, q);
   mix(out, tmp, 1, at);
 }
 /** a wind whoosh: noise through a moving band, swelling */
-function whoosh(out: Buf, at: number, dur: number, f0: number, f1: number, peak: number, amp: number, seed: number): void {
+export function whoosh(out: Buf, at: number, dur: number, f0: number, f1: number, peak: number, amp: number, seed: number): void {
   const tmp = buf(dur);
   noise(tmp, { dur, amp: (t) => Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(t / dur, peak))), 1.6) * amp, seed, pink: true });
   biquad(tmp, 'bp', (t) => f0 + (f1 - f0) * Math.sin(Math.PI * Math.min(1, t / dur)), 0.9);

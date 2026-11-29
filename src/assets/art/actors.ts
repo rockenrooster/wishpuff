@@ -147,13 +147,20 @@ function build(look: Look, kind: string): () => Actor {
       }
       break;
     }
-    case 'bird': {
+    case 'bird': case 'goldfinch': {
+      // Pip the sparrow; on the windy meadow, goldfinches (they love dandelion seeds): gold, a red face, a black cap
+      const gold = kind === 'goldfinch';
       const b = B();
-      const brown = { color: 0xb07a4e, pat: PAT.fabric };
+      const brown = { color: gold ? 0xffd23a : 0xb07a4e, pat: PAT.fabric };
+      const pale = { color: gold ? 0xfff4c8 : 0xf4e6cc, pat: PAT.fabric };
       b.add(sph(0.22, 20, 14), brown, M.at(0, 0.22, 0, 0, 0, 0, 1, 0.9, 1.2));
-      b.add(sph(0.18, 16, 12), { color: 0xf4e6cc, pat: PAT.fabric }, M.at(0, 0.18, 0.08, 0, 0, 0, 0.95, 0.85, 1));
-      b.add(sph(0.15, 18, 14), brown, M.at(0, 0.43, 0.17));
-      b.add(sph(0.1, 14, 10), { color: 0xf4e6cc, pat: PAT.fabric }, M.at(0, 0.39, 0.25));
+      b.add(sph(0.18, 16, 12), pale, M.at(0, 0.18, 0.08, 0, 0, 0, 0.95, 0.85, 1));
+      b.add(sph(0.15, 18, 14), gold ? { color: 0xfff0d8, pat: PAT.fabric } : brown, M.at(0, 0.43, 0.17));
+      b.add(sph(0.1, 14, 10), pale, M.at(0, 0.39, 0.25));
+      if (gold) {
+        b.add(sph(0.085, 14, 10), { color: 0xe8443a, pat: PAT.fabric }, M.at(0, 0.45, 0.25, 0, 0, 0, 1.15, 0.8, 0.6));
+        b.add(sph(0.12, 14, 10), { color: 0x2a2028, pat: PAT.fabric }, M.at(0, 0.53, 0.12, 0, 0, 0, 1, 0.45, 1));
+      }
       b.add(new THREE.ConeGeometry(0.035, 0.1, 10).rotateX(Math.PI / 2), { color: 0xf0b040, pat: PAT.gloss, gloss: 0.5 }, M.at(0, 0.43, 0.34));
       eye(b, 0.07, 0.47, 0.28, 0.026); eye(b, -0.07, 0.47, 0.28, 0.026);
       b.add(sph(0.025, 8, 6), { color: 0xff9aa8 }, M.at(0.09, 0.4, 0.27));
@@ -163,7 +170,8 @@ function build(look: Look, kind: string): () => Actor {
       parts.body = part(look, b, true);
       for (const s of [-1, 1]) {
         const w = B();
-        w.add(sph(0.14, 12, 10), { color: 0x9a6a42, pat: PAT.fabric }, M.at(s * 0.06, -0.02, -0.06, 0, 0, 0, 0.35, 0.8, 1.3));
+        w.add(sph(0.14, 12, 10), { color: gold ? 0x2a2028 : 0x9a6a42, pat: PAT.fabric }, M.at(s * 0.06, -0.02, -0.06, 0, 0, 0, 0.35, 0.8, 1.3));
+        if (gold) w.add(sph(0.06, 10, 8), { color: 0xffd23a, pat: PAT.fabric }, M.at(s * 0.085, -0.02, 0.0, 0, 0, 0, 0.3, 0.5, 1.4));
         parts[s < 0 ? 'wingL' : 'wingR'] = part(look, w);
         parts[s < 0 ? 'wingL' : 'wingR'].position.set(s * 0.19, 0.27, 0);
       }
@@ -231,6 +239,70 @@ function build(look: Look, kind: string): () => Actor {
         eye(b, 0.022, 0.07, 0.035, 0.014); eye(b, -0.022, 0.07, 0.035, 0.014);
       }
       parts.body = part(look, b, true);
+      break;
+    }
+    case 'worm': {
+      // Wiggles: a pink earthworm, six soft rings (each its own part, so it can wiggle), a face on the last
+      for (let i = 0; i < 6; i++) {
+        const b = B();
+        const r = i === 5 ? 0.075 : 0.058 - Math.abs(i - 2.5) * 0.004;
+        b.add(sph(r, 14, 10), { color: i % 2 ? 0xf4a0a8 : 0xf8b4ba, pat: PAT.gloss, gloss: 0.6 }, M.at(0, 0, 0));
+        if (i === 3) b.add(new THREE.TorusGeometry(0.058, 0.012, 6, 16), { color: 0xe88894, pat: PAT.gloss, gloss: 0.5 }, M.at(0, 0, 0, Math.PI / 2, 0, 0));
+        if (i === 5) {
+          eye(b, 0.03, 0.025, 0.058, 0.015); eye(b, -0.03, 0.025, 0.058, 0.015);
+          for (const s of [-1, 1]) b.add(sph(0.014, 8, 6), { color: 0xff7f9a }, M.at(s * 0.05, -0.008, 0.05));
+          b.add(new THREE.TorusGeometry(0.014, 0.004, 6, 10, Math.PI), { color: 0x8a3a4a }, M.at(0, -0.01, 0.072, 0, 0, Math.PI));
+        }
+        parts['s' + i] = part(look, b, true);
+      }
+      break;
+    }
+    case 'hedgehog': {
+      // Bristle: a round brown back of soft spikes, a cream face with a black button nose
+      const b = B();
+      b.add(sph(0.2, 20, 14), { color: 0x7a5640, pat: PAT.fabric }, M.at(0, 0.14, -0.03, 0, 0, 0, 1, 0.8, 1.15));
+      const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+      for (let k = 0; k < 90; k++) {
+        const y = 1 - ((k + 0.5) / 90) * 2, rad = Math.sqrt(1 - y * y), a = k * 2.39996;
+        dir.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+        if (dir.y < -0.15 || dir.z > 0.45) continue;
+        pos.set(dir.x * 0.2, 0.14 + dir.y * 0.16, -0.03 + dir.z * 0.23);
+        q.setFromUnitVectors(up, dir);
+        b.add(new THREE.ConeGeometry(0.03, 0.1, 6), { color: k % 3 ? 0x5a3e2e : 0x9a7458, pat: PAT.fabric }, new THREE.Matrix4().compose(pos.clone().addScaledVector(dir, 0.04), q, one));
+      }
+      const cream = { color: 0xf4dcc0, pat: PAT.fabric };
+      b.add(sph(0.11, 16, 12), cream, M.at(0, 0.1, 0.15, 0, 0, 0, 0.95, 0.8, 1.05));
+      b.add(sph(0.06, 12, 10), cream, M.at(0, 0.08, 0.25, 0, 0, 0, 0.8, 0.7, 1.1));
+      b.add(sph(0.026, 10, 8), BLACK, M.at(0, 0.09, 0.315));
+      eye(b, 0.052, 0.14, 0.23, 0.018); eye(b, -0.052, 0.14, 0.23, 0.018);
+      for (const s of [-1, 1]) {
+        b.add(sph(0.03, 10, 8), { color: 0xc89a80, pat: PAT.fabric }, M.at(s * 0.09, 0.2, 0.15, 0, 0, 0, 1, 1, 0.5));
+        b.add(sph(0.018, 8, 6), { color: 0xff9aa8 }, M.at(s * 0.075, 0.1, 0.24));
+        for (const z of [0.1, -0.12]) b.add(sph(0.035, 8, 6), { color: 0x5a3e2e, pat: PAT.fabric }, M.at(s * 0.11, 0.02, z, 0, 0, 0, 1, 0.6, 1.2));
+      }
+      parts.body = part(look, b, true);
+      break;
+    }
+    case 'grasshopper': {
+      // a bouncy green grasshopper: big eyes, long antennae, two strong back legs (parts, they kick when it hops)
+      const b = B();
+      const green = { color: 0x8cd860, pat: PAT.gloss, gloss: 0.5 };
+      b.add(sph(0.06, 14, 10), green, M.at(0, 0.08, -0.04, 0, 0, 0, 0.9, 0.9, 2.0));
+      b.add(sph(0.058, 14, 10), green, M.at(0, 0.11, 0.1, 0, 0, 0, 1, 1.1, 1.05));
+      eye(b, 0.036, 0.14, 0.14, 0.022); eye(b, -0.036, 0.14, 0.14, 0.022);
+      for (const s of [-1, 1]) {
+        b.add(new THREE.CylinderGeometry(0.004, 0.004, 0.2, 5), { color: 0x6aa848 }, M.at(s * 0.03, 0.24, 0.06, -0.5, 0, s * 0.25));
+        b.add(sph(0.014, 8, 6), { color: 0xff9aa8 }, M.at(s * 0.05, 0.095, 0.15));
+        for (const z of [0.07, 0.0]) b.add(new THREE.CylinderGeometry(0.007, 0.007, 0.1, 5), { color: 0x6aa848 }, M.at(s * 0.05, 0.03, z, 0, 0, s * 0.5));
+      }
+      parts.body = part(look, b, true);
+      for (const s of [-1, 1]) {
+        const l = B();
+        l.add(new THREE.CapsuleGeometry(0.022, 0.15, 4, 8), { color: 0x7cc84e, pat: PAT.gloss, gloss: 0.5 }, M.at(0, 0.05, -0.06, -1.0, 0, 0));
+        l.add(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6), { color: 0x6aa848 }, M.at(0, 0.0, -0.13, 0.7, 0, 0));
+        parts[s < 0 ? 'legL' : 'legR'] = part(look, l);
+        parts[s < 0 ? 'legL' : 'legR'].position.set(s * 0.065, 0.06, 0);
+      }
       break;
     }
     case 'acorn': {

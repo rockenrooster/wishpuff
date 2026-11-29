@@ -74,7 +74,7 @@ void main(){
   vec2 p = vUv; float r = length(p); float a = 0.0;
   vec3 col = vCol.rgb;
   if (shape == ${SHAPE.puff} || shape == ${SHAPE.glow}) a = smoothstep(1.0, 0.1, r);
-  else if (shape == ${SHAPE.crumb}) a = smoothstep(0.06, 0.0, r - 0.72 - 0.2 * sin(atan(p.y, p.x) * 5.0 + vMisc.w * 30.0));
+  else if (shape == ${SHAPE.crumb}) a = smoothstep(0.06, 0.0, r - 0.72 - 0.2 * sin(atan(p.y, (p.x == 0.0 && p.y == 0.0) ? 1.0 : p.x) * 5.0 + vMisc.w * 30.0));
   else if (shape == ${SHAPE.star}) a = smoothstep(0.08, 0.0, pow(abs(p.x), 0.55) + pow(abs(p.y), 0.55) - 1.0);
   else if (shape == ${SHAPE.spark}) a = smoothstep(0.1, 0.0, min(abs(p.x) * 6.0 + abs(p.y), abs(p.y) * 6.0 + abs(p.x)) - 0.9) + smoothstep(0.5, 0.0, r) * 0.6;
   else if (shape == ${SHAPE.heart}) { vec2 h = vec2(abs(p.x), p.y * 1.1 - 0.1) * 1.25; float e = h.y - sqrt(h.x) * 0.75 + 0.15; float d = h.x * h.x + e * e; a = smoothstep(1.0, 0.86, d); }
@@ -108,7 +108,7 @@ void main(){
     a = max(max(rim, shine), film);
     col = mix(col, 0.6 + 0.4 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + r * 1.5 + vMisc.w)), 0.45 * rim);
   } else if (shape == ${SHAPE.flake}) {
-    float ang = atan(p.y, p.x);
+    float ang = atan(p.y, (p.x == 0.0 && p.y == 0.0) ? 1.0 : p.x);   // atan(0, 0) is NaN on some phones
     float arms = smoothstep(0.12, 0.0, abs(fract(ang / 1.0472 + 0.5) - 0.5) * r * 6.0) * step(r, 0.95);
     a = max(arms, smoothstep(0.3, 0.0, r));
   }

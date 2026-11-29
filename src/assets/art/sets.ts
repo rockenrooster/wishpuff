@@ -95,7 +95,7 @@ void main(){
   vec2 q = vUv * uRepeat;
   vec2 f = fract(q) - 0.5;
   float r = length(f);
-  float a = atan(f.y, f.x);
+  float a = atan2z(f.y, f.x);
   // a lace rosette in every cell: petals, a ring, a hole in the middle; a fine mesh between
   float petals = smoothstep(0.03, 0.0, abs(r - 0.28 - 0.08 * cos(a * 6.0)) - 0.025);
   float ring = smoothstep(0.02, 0.0, abs(r - 0.12) - 0.012);

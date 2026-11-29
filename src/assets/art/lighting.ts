@@ -202,6 +202,10 @@ uniform mat4 projectionMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 modelMatrix;
 uniform vec3 cameraPosition;
+// safe forms: normalize() of a zero vector and atan(0, 0) are NaN on some phone GPUs, and one NaN pixel blooms
+// into a black blob (KITTEN SNACKS had the same with pow() of a negative number)
+vec3 nrmz(vec3 v){ return v * inversesqrt(max(dot(v, v), 1e-12)); }
+float atan2z(float y, float x){ return atan(y, (x == 0.0 && y == 0.0) ? 1.0 : x); }
 `;
 
 export const GLSL_HEAD_FS = /* glsl */ `precision highp float;
@@ -209,6 +213,10 @@ precision highp int;
 precision highp sampler2DShadow;
 uniform vec3 cameraPosition;
 out vec4 fragColor;
+// safe forms: normalize() of a zero vector and atan(0, 0) are NaN on some phone GPUs, and one NaN pixel blooms
+// into a black blob (KITTEN SNACKS had the same with pow() of a negative number)
+vec3 nrmz(vec3 v){ return v * inversesqrt(max(dot(v, v), 1e-12)); }
+float atan2z(float y, float x){ return atan(y, (x == 0.0 && y == 0.0) ? 1.0 : x); }
 `;
 
 export const GLSL_NOISE = /* glsl */ `
@@ -316,7 +324,7 @@ vec3 shade(Surf s, vec3 wp){
   vec3 fill = uFillCol * clamp((dot(s.n, uFillDir) + 0.6) / 1.6, 0.0, 1.0) * (0.5 + 0.5 * s.ao);
   vec3 col = s.albedo * (amb + uKeyCol * diff * vis + fill);
   float nv = clamp(dot(s.n, v), 0.0, 1.0);
-  vec3 h = normalize(uKeyDir + v);
+  vec3 h = nrmz(uKeyDir + v);
   col += uKeyCol * pow(max(dot(s.n, h), 0.0), s.shin) * s.spec * vis;
   float fres = 0.05 + 0.95 * pow(1.0 - nv, 5.0);
   col += envColor(reflect(-v, s.n)) * fres * s.refl * (0.45 + 0.55 * vis) * s.ao;

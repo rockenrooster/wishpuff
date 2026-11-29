@@ -12,6 +12,9 @@ import { createSky, type Sky } from '../assets/art/sky.ts';
 import { buildGlasses, buildHat, buildNeck } from '../assets/art/wardrobe.ts';
 import { PuffAnimator, applyPose } from './puffAnim.ts';
 
+/** the moon's light: high, from the back right */
+const MOON_KEY = new THREE.Vector3(0.4, 0.75, -0.55).normalize();
+
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   look: Look;
@@ -135,14 +138,14 @@ export class Stage {
     sunDir(this.clock, this.key, this.world === 5 ? 0.7 : 1);
     if (this.night > 0) {
       // the moon: high, from the back right
-      const mk = new THREE.Vector3(0.4, 0.75, -0.55).normalize();
-      this.key.lerp(mk, this.night).normalize();
+      this.key.lerp(MOON_KEY, this.night).normalize();
     }
     applyRig(this.look.uniforms, this.rig, this.key, this.flash);
     this.look.uniforms.uFogDensity.value *= this.fogK;
     this.look.uniforms.uDapple.value = wl.dapple;
     this.look.fx.bloom = this.rig.bloom;
-    if (this.set && this.lastKey.angleTo(this.key) > 0.03) {
+    // the shadows follow the sun every frame it moves (re-aiming them only now and then made them step across)
+    if (this.set && !this.lastKey.equals(this.key)) {
       this.look.fitShadow(this.set.shadowBounds);
       this.lastKey.copy(this.key);
     }

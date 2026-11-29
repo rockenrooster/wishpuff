@@ -45,7 +45,7 @@ void main(){
   col += uGlowCol * disc * 3.0 * (1.0 - uNight) * (1.0 - uOvercast);
   // stars
   if (uNight > 0.01) {
-    vec2 sp = vec2(atan(d.x, d.z) * 40.0, h * 80.0);
+    vec2 sp = vec2(atan(d.x, (d.x == 0.0 && d.z == 0.0) ? 1.0 : d.z) * 40.0, h * 80.0);
     vec2 cell = floor(sp);
     vec2 f = fract(sp) - 0.5;
     float r = hash12(cell);

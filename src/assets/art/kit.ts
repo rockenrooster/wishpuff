@@ -80,7 +80,7 @@ void main(){
     vec2 q = vec2(p.x, p.y) * p1;
     vec2 cell = floor(q + vec2(0.0, floor(q.x) * 0.5));
     vec2 f = fract(q + vec2(0.0, floor(q.x) * 0.5)) - 0.5;
-    float a = atan(f.y, f.x);
+    float a = atan2z(f.y, f.x);
     float flower = smoothstep(0.22, 0.18, length(f) - 0.06 * cos(a * 5.0));
     float centre = smoothstep(0.07, 0.04, length(f));
     alb = mix(alb, vColor2, flower * 0.75);
@@ -89,14 +89,14 @@ void main(){
     alb *= 0.97 + 0.03 * step(0.5, fract(p.x * p1 * 0.5));
   } else if (pat == 5) {                              // glazed ceramic with a band or dots
     float band = step(abs(p.y - p1), 0.03 + p2 * 0.04);
-    float dots = p2 > 0.5 ? smoothstep(0.32, 0.25, length(fract(vec2(atan(p.x, p.z) * 2.5, p.y * 8.0)) - 0.5)) : 0.0;
+    float dots = p2 > 0.5 ? smoothstep(0.32, 0.25, length(fract(vec2(atan2z(p.x, p.z) * 2.5, p.y * 8.0)) - 0.5)) : 0.0;
     alb = mix(alb, vColor2, max(band, dots));
     spec = 0.7; shin = 120.0; refl = 0.35;
   } else if (pat == 6) {                              // metal: brushed, a soft sheen
-    alb *= 0.92 + 0.08 * vnoise(vec2(p.y * 80.0, atan(p.x, p.z) * 3.0));
+    alb *= 0.92 + 0.08 * vnoise(vec2(p.y * 80.0, atan2z(p.x, p.z) * 3.0));
     spec = 0.9; shin = 60.0; refl = 0.6;
   } else if (pat == 7) {                              // knitted wool: rows of little vees, stripes of colour2
-    vec2 q = vec2(atan(p.x, p.z) * 9.0, p.y * 22.0);
+    vec2 q = vec2(atan2z(p.x, p.z) * 9.0, p.y * 22.0);
     float v = abs(fract(q.x) - 0.5) * 2.0;
     float row = fract(q.y + v * 0.5);
     alb *= 0.82 + 0.22 * smoothstep(0.0, 0.5, row) * smoothstep(1.0, 0.6, row);
@@ -106,7 +106,7 @@ void main(){
     float m = vnoise(p.xz * 12.0 + p.y * 6.0) * 0.6 + vnoise(p.xz * 40.0) * 0.4;
     alb *= 0.7 + 0.5 * m; rim = 0.7; trans = 0.2;
   } else if (pat == 9) {                              // bark: vertical furrows
-    float f = vnoise(vec2(atan(p.x, p.z) * 4.0, p.y * 1.2)) * 0.7 + vnoise(vec2(atan(p.x, p.z) * 12.0, p.y * 5.0)) * 0.3;
+    float f = vnoise(vec2(atan2z(p.x, p.z) * 4.0, p.y * 1.2)) * 0.7 + vnoise(vec2(atan2z(p.x, p.z) * 12.0, p.y * 5.0)) * 0.3;
     alb *= 0.6 + 0.6 * f; ao = 0.6 + 0.4 * f;
   } else if (pat == 10) {                             // stone: blotchy, a little lichen
     float s = vnoise(p.xy * 3.0 + p.z * 2.0) * 0.6 + vnoise(p.xz * 11.0) * 0.4;

@@ -144,7 +144,7 @@ vec3 stemAt(DandyData d, float t){
 }
 vec3 stemTan(DandyData d, float t){
   float h = d.stemH * (1.0 - 0.25 * dot(d.bend, d.bend) / max(d.stemH * d.stemH, 0.01));
-  return normalize(vec3(2.0 * d.bend.x * t, h, 2.0 * d.bend.y * t));
+  return nrmz(vec3(2.0 * d.bend.x * t, h, 2.0 * d.bend.y * t));
 }
 `;
 
@@ -167,7 +167,7 @@ void main(){
   float stage = d.misc.x;
   if (stage < 1.5 && stage > 0.5) p *= vec3(0.92, 1.14, 0.9);
   vec3 wp = d.head + (d.ax * p.x + d.ay * p.y + d.az * p.z) * d.headR;
-  vec3 n = normalize(d.ax * normal.x / 1.08 + d.ay * normal.y / (0.97 * d.squash) + d.az * normal.z / 0.93);
+  vec3 n = nrmz(d.ax * normal.x / 1.08 + d.ay * normal.y / (0.97 * max(d.squash, 0.05)) + d.az * normal.z / 0.93);
   vWorld = wp; vNormal = n; vFace = position;
   vF = d.face; vF2 = d.face2; vM = d.misc; vStage = stage; vOpen = d.open;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
@@ -189,7 +189,7 @@ void main(){
   vec3 skin = uSkin;
   // the bud: wrapped in green sepals with pointed tips, a gold tuft peeking out of the top, her face in front
   if (vStage < 1.5 && vStage > 0.5) {
-    float lon = atan(vFace.x, -vFace.z) / 6.2832 * 9.0;
+    float lon = atan2z(vFace.x, -vFace.z) / 6.2832 * 9.0;
     float tri = abs(fract(lon) - 0.5) * 2.0;
     float tipY = 0.5 + 0.32 * (1.0 - tri);
     vec3 sep = uBud * (0.82 + 0.18 * tri) * (0.9 + 0.1 * vFace.y);
@@ -317,7 +317,7 @@ void main(){
   float sproutK = d.misc.x < 0.5 ? 0.55 : 1.0;
   vec3 c = stemAt(d, t * 0.98);
   vec3 tg = stemTan(d, t);
-  vec3 n1 = normalize(cross(tg, vec3(0.0, 0.0, 1.0)));
+  vec3 n1 = nrmz(cross(tg, vec3(0.0, 0.0, 1.0)));
   vec3 n2 = cross(n1, tg);
   float r = 0.055 * d.scale * sproutK * (1.0 - 0.22 * t) * (1.0 + 0.6 * smoothstep(0.15, 0.0, t));
   vec3 rn = n1 * cos(a) + n2 * sin(a);
@@ -391,8 +391,8 @@ void main(){
     root = d.head - d.ay * d.headR * 0.74 + d.az * d.headR * 0.55 + d.ax * sgn * d.headR * 0.36;
     lift = arm.x - d.wilt * 0.5; curl = arm.z;
     float sw = arm.y;
-    vec3 sx = normalize(vec3(d.ax.x, 0.0, d.ax.z)), sz = normalize(vec3(d.az.x, 0.0, d.az.z));
-    fwd = normalize(sx * sgn * cos(sw) + sz * sin(sw));
+    vec3 sx = nrmz(vec3(d.ax.x, 0.0, d.ax.z)), sz = nrmz(vec3(d.az.x, 0.0, d.az.z));
+    fwd = nrmz(sx * sgn * cos(sw) + sz * sin(sw));
     side = vec3(-fwd.z, 0.0, fwd.x) * sgn;
     curl += sway * 0.5;
   } else {
@@ -412,12 +412,12 @@ void main(){
     vec3 sd = cross(tang, d.az);
     if (dot(sd, sd) > 0.04) side = normalize(sd) * sign(dot(normalize(sd), side) + 0.001);
   }
-  vec3 nrm = normalize(cross(side, tang));
+  vec3 nrm = nrmz(cross(side, tang));
   if (nrm.y < -0.2 && kind < 0.5) nrm = -nrm;
   // cup across the leaf
   float cup = v * v * 0.18 * Wd;
   vec3 wp = root + fwd * ap.x + vec3(0.0, ap.y, 0.0) + side * v * Wd + nrm * cup;
-  vWorld = wp; vNormal = normalize(nrm - side * v * 0.4); vUv = vec2(u, v);
+  vWorld = wp; vNormal = nrmz(nrm - side * v * 0.4); vUv = vec2(u, v);
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
 
@@ -484,7 +484,7 @@ void main(){
     float closed = 1.15;                                              // folded forward over the face
     float a = mix(-closed, back, open);
     root = d.head + radial * d.headR * mix(0.55, 0.9, open) - d.az * d.headR * (0.18 + ring * 0.05);
-    dir = normalize(radial * cos(a) - d.az * sin(a));
+    dir = nrmz(radial * cos(a) - d.az * sin(a));
     bendK = mix(0.5, -0.2, open);
     // a little flutter in the wind
     dir += (vec3(uWind.x, 0.0, uWind.y) * 0.03 + d.az * sin(uTime * 3.0 + aP2.z * 6.28) * 0.02) * u;
@@ -493,11 +493,11 @@ void main(){
     float down = (stage < 1.5 ? 1.45 : stage < 2.5 ? 2.15 : 2.6) + aP2.w * 0.2;
     L *= stage < 1.5 ? 0.6 : 1.0;
     root = d.head - d.ay * d.headR * 0.62 + radial * d.headR * 0.3;
-    dir = normalize(d.ay * cos(down) + radial * sin(down));
+    dir = nrmz(d.ay * cos(down) + radial * sin(down));
     bendK = 0.35;
   }
-  vec3 sideV = normalize(cross(dir, d.az + radial * 0.001));
-  vec3 nrm = normalize(cross(sideV, dir));
+  vec3 sideV = nrmz(cross(dir, d.az + radial * 0.001));
+  vec3 nrm = nrmz(cross(sideV, dir));
   vec3 wp = root + dir * u * L + nrm * (u * u * bendK * L * 0.3 + v * v * Wd * 0.4) + sideV * v * Wd * (kind < 0.5 ? 1.0 : (1.0 - u * 0.85));
   vWorld = wp; vNormal = nrm; vUv = vec2(u, v);
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
@@ -562,7 +562,7 @@ void main(){
   vec3 S, D; float beak, scale, spread, alpha, phase, colour;
 #ifdef FLYING
   if (aFly.w <= 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  D = normalize(aFly2.xyz);
+  D = nrmz(aFly2.xyz);
   scale = aFly2.w;
   beak = 0.3 * scale;
   S = aFly.xyz - D * beak;
@@ -573,7 +573,7 @@ void main(){
   DandyData d = dandyAt(i);
   if (aSeed2.w < 0.5 || d.misc.x < 2.5 || d.misc.w > 0.5 || d.scale < 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 dl = aSeed.yzw;
-  D = normalize(d.ax * dl.x + d.ay * dl.y + d.az * dl.z);
+  D = nrmz(d.ax * dl.x + d.ay * dl.y + d.az * dl.z);
   S = d.head + (d.ax * dl.x * 1.06 + d.ay * dl.y * 0.95 * d.squash + d.az * dl.z * 0.92) * d.headR * 0.96;
   scale = d.scale; spread = d.spread; alpha = 1.0; phase = aSeed2.z; colour = d.misc.y;
   float weak = aSeed2.y;
@@ -581,7 +581,7 @@ void main(){
   // the wind leans them, weak ones droop and tremble, a shiver shakes them all
   vec3 wv = vec3(uWind.x, 0.0, uWind.y);
   float tr = sin(uTime * (31.0 + phase * 17.0) + phase * 40.0);
-  D = normalize(D + wv * (0.05 + weak * 0.08) + vec3(0.0, -1.0, 0.0) * weak * 0.35 + (d.ax * tr + d.ay * cos(uTime * 27.0 + phase * 31.0)) * (shiver * 0.07 + weak * 0.04));
+  D = nrmz(D + wv * (0.05 + weak * 0.08) + vec3(0.0, -1.0, 0.0) * weak * 0.35 + (d.ax * tr + d.ay * cos(uTime * 27.0 + phase * 31.0)) * (shiver * 0.07 + weak * 0.04));
   // tucked in (huddle): the beaks fold back against the head
   beak = d.headR * aSeed2.x * mix(0.35, 1.0, spread);
 #endif
@@ -595,7 +595,7 @@ void main(){
     P = S + D * beak * (0.16 + 0.84 * t); tg = D; width = 0.0045 * scale;
   } else {
     // bristle b of the parachute: round the beak's axis, tilted out into a shallow cup
-    vec3 e1 = normalize(cross(D, abs(D.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 e1 = nrmz(cross(D, abs(D.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 e2 = cross(D, e1);
     float a = b / uBristles * 6.2832 + phase * 6.2832;
     float jit = fract(sin((b + phase * 97.0) * 12.9898) * 43758.5453);
@@ -603,14 +603,15 @@ void main(){
 #ifdef FLYING
     tilt = 1.2 - jit * 0.12 + sin(uTime * 4.0 + phase * 20.0 + b) * 0.04;
 #endif
-    vec3 bd = normalize(D * cos(tilt) + (e1 * cos(a) + e2 * sin(a)) * sin(tilt));
+    vec3 bd = nrmz(D * cos(tilt) + (e1 * cos(a) + e2 * sin(a)) * sin(tilt));
     float L = 0.17 * scale * (0.85 + jit * 0.3);
     P = T + bd * L * t - D * L * t * t * 0.18;
-    tg = normalize(bd - D * t * 0.36);
+    tg = nrmz(bd - D * t * 0.36);
     width = 0.0042 * scale * (1.0 - 0.55 * t);
   }
-  vec3 view = normalize(cameraPosition - P);
-  vec3 sideV = normalize(cross(tg, view));
+  vec3 view = nrmz(cameraPosition - P);
+  // a bristle pointing straight at the camera has no side: zero width for that frame, never NaN
+  vec3 sideV = nrmz(cross(tg, view));
   // keep at least about one pixel wide at the screen's distance (thin lines shimmer)
   float dist = length(cameraPosition - P);
   width = max(width, dist * 0.00028);
@@ -634,7 +635,7 @@ void main(){
   vec3 col;
   // light through the fluff: strong when the sun is behind it, a rim along the bristles
   float back = pow(clamp(dot(-v, uKeyDir) * 0.5 + 0.5, 0.0, 1.0), 3.0);
-  float tl = length(cross(normalize(vTan), uKeyDir));
+  float tl = length(cross(vTan * inversesqrt(max(dot(vTan, vTan), 1e-12)), uKeyDir));
   vec3 lit = uSky * 1.25 + uKeyCol * (0.55 + 0.35 * tl) + uKeyCol * vec3(1.0, 0.92, 0.75) * back * 1.6;
   if (vKind > 1.5) {
     col = uAchene * (uSky + uKeyCol * 0.6); a = 0.95 * edge;

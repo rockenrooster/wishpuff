@@ -145,5 +145,20 @@ Everything PLAN.md section 19 counts is now there (25 outfits, 17 pots, 10 toys,
   `node tools/audio/bake.ts missing` bakes only new files; `node tools/audio/specs.ts <ids>` draws spectrograms.
   Still never listened to on the PC: loudness numbers and spectrograms only.
 
+**Build 13 (the owner: "black nan artifacting just like kitten snacks had", "Shadows also need to move across smooth
+and not juddery"):**
+- **Black blobs**: one NaN (or Inf) pixel from a phone GPU's maths went into the bloom blur and was smeared into a
+  black blob. Now the blur's first step drops NaN/Inf pixels (told by their bits, `floatBitsToUint`: a compiler may
+  fold `isnan()` away, never the bits; `FS_DOWN` in `look.ts`) and the final picture gives such a pixel the colour of
+  the good pixels round it (`FS_COMPOSITE`). Checked on the emulator with planted NaN particles beside red controls:
+  the controls glow, the NaN ones leave no trace (before: black dots, smeared by the blur). The likely sources are gone
+  too: `atan(0, 0)` (undefined in GLSL; at a particle's exact centre, on the knit/metal/ceramic patterns' axes, at
+  the top of her bud) is now `atan2z` or guarded, and every `normalize()` that could see a zero vector in the
+  dandelion shaders (bristles pointing straight at the camera, the stem of a hidden Dandeling, the highlight
+  direction) is `nrmz` (both in the shared GLSL header in `lighting.ts`). KITTEN SNACKS' own cause (pow() of a
+  negative number) was already fixed in this engine.
+- **Shadows**: the shadow map was re-aimed only after the sun had moved 0.03 rad, so shadows stepped across the
+  Day. Now it follows the sun every frame it moves (`stage.ts`), with no allocation (`fitShadowCamera`).
+
 **Not done / next (the owner's playtest decides):** the owner's ears on all the sound (voice character, music mix);
 the difficulty after real play; installing on a phone (only when asked); Google Play is out of scope.

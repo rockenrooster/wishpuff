@@ -40,10 +40,13 @@ void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0,
 const FS_DOWN = /* glsl */ `precision highp float;
 uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uKnee;
 in vec2 vUv; out vec4 fragColor;
+// a NaN or Inf pixel (some phone GPU's maths gone wrong for one pixel) never enters the blur: the blur would smear it
+// into a black blob. Told by its bits (exponent all ones): a compiler may fold isnan() away, it cannot fold the bits.
+bool badf(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
+vec3 tap(vec2 uv){ vec3 c = texture(tSrc, uv).rgb; return (badf(c.r) || badf(c.g) || badf(c.b)) ? vec3(0.0) : clamp(c, 0.0, 32000.0); }
 void main(){
   vec2 o = uTexel;
-  vec3 c = texture(tSrc, vUv).rgb * 4.0 + texture(tSrc, vUv + o).rgb + texture(tSrc, vUv - o).rgb
-         + texture(tSrc, vUv + vec2(o.x, -o.y)).rgb + texture(tSrc, vUv - vec2(o.x, -o.y)).rgb;
+  vec3 c = tap(vUv) * 4.0 + tap(vUv + o) + tap(vUv - o) + tap(vUv + vec2(o.x, -o.y)) + tap(vUv - vec2(o.x, -o.y));
   c *= 0.125;
   if (uKnee > 0.0) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uKnee, uKnee + 0.5, l); }
   fragColor = vec4(c, 1.0);
@@ -68,8 +71,24 @@ uniform vec3 uFocus; // bottom of the sharp band, top of it, ramp length (fracti
 in vec2 vUv; out vec4 fragColor;
 ${GLSL_TONE}
 float h12(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// NaN or Inf by its bits (see FS_DOWN), or below zero
+bool badf(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
+bool bad(vec3 c){ return badf(c.r) || badf(c.g) || badf(c.b) || c.r < 0.0 || c.g < 0.0 || c.b < 0.0; }
 void main(){
   vec3 col = texture(tScene, vUv).rgb;
+  if (bad(col)) {
+    // a NaN or Inf pixel (a phone GPU's maths gone wrong): borrow the colour of the good pixels round it, two rings out;
+    // the blurred half-size image (kept clean by FS_DOWN) if there are none
+    vec2 px = 1.0 / vec2(textureSize(tScene, 0));
+    vec3 acc = vec3(0.0);
+    float n = 0.0;
+    for (int k = 0; k < 16; k++) {
+      float a = float(k) * 0.7854 + (k < 8 ? 0.0 : 0.3927);
+      vec3 c = texture(tScene, vUv + vec2(cos(a), sin(a)) * px * (k < 8 ? 3.0 : 9.0)).rgb;
+      if (!bad(c)) { acc += c; n += 1.0; }
+    }
+    col = n > 0.0 ? acc / n : clamp(texture(tHalf, vUv).rgb, 0.0, 32000.0);
+  }
   float b = max(smoothstep(uFocus.y, uFocus.y + uFocus.z, vUv.y) * 0.8, smoothstep(uFocus.x, uFocus.x - uFocus.z, vUv.y) * 0.6) * uTilt;
   if (b > 0.002) {
     col = mix(col, texture(tHalf, vUv).rgb, smoothstep(0.0, 0.5, b));
@@ -157,17 +176,20 @@ export function createLook(renderer: THREE.WebGLRenderer, wanted: Tier): Look {
     renderer.render(postScene, postCam);
   };
 
+  // refitted every frame the sun moves (the shadows glide with it), so nothing here allocates
+  const centre = new THREE.Vector3();
+  const box = new THREE.Box3();
+  const corner = new THREE.Vector3();
   const fitShadowCamera = (bb: [number, number, number, number, number, number]) => {
     const d = uniforms.uKeyDir.value;
-    const centre = new THREE.Vector3((bb[0] + bb[1]) / 2, (bb[2] + bb[3]) / 2, (bb[4] + bb[5]) / 2);
+    centre.set((bb[0] + bb[1]) / 2, (bb[2] + bb[3]) / 2, (bb[4] + bb[5]) / 2);
     shadowCam.position.copy(centre).addScaledVector(d, 50);
     shadowCam.up.set(0, 0, -1);
     shadowCam.lookAt(centre);
     shadowCam.updateMatrixWorld(true);
     const inv = shadowCam.matrixWorldInverse.copy(shadowCam.matrixWorld).invert();
-    const box = new THREE.Box3();
-    const v = new THREE.Vector3();
-    for (const x of [bb[0], bb[1]]) for (const y of [bb[2], bb[3]]) for (const z of [bb[4], bb[5]]) box.expandByPoint(v.set(x, y, z).applyMatrix4(inv));
+    box.makeEmpty();
+    for (let k = 0; k < 8; k++) box.expandByPoint(corner.set(bb[k & 1], bb[2 + ((k >> 1) & 1)], bb[4 + ((k >> 2) & 1)]).applyMatrix4(inv));
     shadowCam.left = box.min.x; shadowCam.right = box.max.x; shadowCam.bottom = box.min.y; shadowCam.top = box.max.y;
     shadowCam.near = -box.max.z - 2; shadowCam.far = -box.min.z + 2;
     shadowCam.updateProjectionMatrix();

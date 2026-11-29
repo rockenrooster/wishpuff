@@ -165,6 +165,10 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
       case 'bee':
         if (th.phase === 'act' && !th.saved && def.stage !== 'bloom' && r() < 0.03) day.tap(1.9, 0.6);
         break;
+      case 'butterfly':
+        // the photo task: a careful player takes it while the butterfly sits on her head
+        if (careful && th.phase === 'act' && th.t > 4 && th.t < 8 && !day.counts.photo && def.tasks.some((t) => t.kind === 'photo')) day.photo();
+        break;
       case 'grasshopper':
         if (th.phase === 'act' && th.t > 0.3 && th.t < 2.6 && r() < (careful ? 0.1 : 0.035)) day.tap(th.x, th.y);
         break;

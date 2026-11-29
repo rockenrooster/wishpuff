@@ -144,6 +144,11 @@ export class Play {
     if (want.startsWith('tool:')) {
       const b = document.querySelector<HTMLElement>(`#tray [data-t="${want.slice(5)}"]`);
       if (b) { const r = b.getBoundingClientRect(); at = [r.left + r.width / 2, r.top + 6]; }
+    } else if (want === 'camera') {
+      const b = document.querySelector<HTMLElement>('.snapbtn');
+      const sitting = d.threats.some((x) => x.kind === 'butterfly' && x.phase === 'act' && x.t > 3 && x.t < 9);
+      if (b && sitting) { const r = b.getBoundingClientRect(); at = [r.left + r.width / 2, r.top + 4]; }
+      if ((d.counts.photo ?? 0) > 0) this.tutDone = true;
     } else if (want === 'head') {
       at = this.screenAt(head.x, head.y + 0.25, head.z + 0.2);
       if ((d.counts.pet ?? 0) > 0) this.tutDone = true;
@@ -984,7 +989,7 @@ export class Play {
 
 /** what Dot points at on each teaching Day (the tutorial) */
 const POINT: Record<string, string> = {
-  '1-01': 'tool:water', '1-02': 'pot', '1-03': 'head', '1-04': 'bug', '1-06': 'window', '1-07': 'flyer', '1-08': 'side', '1-09': 'side',
+  '1-01': 'tool:water', '1-02': 'pot', '1-03': 'head', '1-04': 'bug', '1-05': 'camera', '1-06': 'window', '1-07': 'flyer', '1-08': 'side', '1-09': 'side',
   '1-10': 'tool:tissue', '1-11': 'tool:ladybug', '1-14': 'tool:jar', '2-08': 'tool:shield', '2-09': 'tool:umbrella', '3-05': 'tool:huddle',
   '3-06': 'tool:song', '3-09': 'tool:bubbles', '3-11': 'tool:hat', '4-05': 'acorn', '4-06': 'tool:lantern', '5-04': 'tool:blanket',
 };

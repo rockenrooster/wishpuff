@@ -177,6 +177,9 @@ and not juddery"):**
 - The Meadow's day and night follow the clock (20:00-06:00 is night; the button still swaps). Storm Watch's best
   time shows on the title. A tap on Puff on the title may cost her a seed that floats away (section 16). Two more
   goals (Meadow Maker, Toy Box Full): 42. The Album's Things page lists toys and decorations too.
+- **"Take a photo of X"** (section 10's last task kind): `photo` counts while a butterfly sits on her head (`Day.photo`,
+  the camera button calls it). Day 1-5 "Sunny Mane" teaches it (Dot points at the camera when the butterfly lands),
+  "Butterfly Garden" (2-13) asks for one too. The careful bot takes it (3 stars on 1-5).
 
 **Not done / next (the owner's playtest decides):** the owner's ears on all the sound (voice character, music mix);
 the difficulty after real play; installing on a phone (only when asked); Google Play is out of scope.

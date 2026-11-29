@@ -83,6 +83,7 @@ export function taskText(t: TaskDef, name: string): string {
     case 'pet': return `Pet her gently ${n} times`;
     case 'feed': return `Give her compost tea`;
     case 'catch': return `Catch ${n} floating seeds`;
+    case 'photo': return 'Take a photo of the butterfly on her head';
     case 'giggle': return `Make her giggle ${n} times`;
     case 'butterfly': return `Let the butterfly land`;
     case 'bee': return `Call the bee to the flower`;
@@ -578,6 +579,7 @@ class App {
       this.persist();
       this.checkGoals();
       this.audio.play('ui.shutter');
+      if (this.play && this.screen === 'day' && this.play.day.photo()) { this.toast('What a lovely photo!'); this.audio.play('ui.star', { semi: 4, delay: 0.3 }); }
       this.haptics.pulse(20);
       const f = document.createElement('div');
       f.className = 'flashfx';

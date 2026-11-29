@@ -16,7 +16,7 @@ export type EventKind =
   | 'aphids' | 'ants' | 'bee' | 'butterfly' | 'caterpillar' | 'snail' | 'bird' | 'kitten' | 'child' | 'ball' | 'vacuum'
   | 'mower' | 'sprinkler' | 'heat' | 'frost' | 'acorn' | 'leaf' | 'owl' | 'fog' | 'squirrel' | 'frog' | 'colddraft' | 'drips'
   | 'snowslide' | 'mouse' | 'moths' | 'fireworks' | 'static' | 'fly' | 'ladyfriend' | 'grasshopper' | 'worm' | 'hedgehog';
-export type TaskKind = 'water' | 'pet' | 'feed' | 'catch' | 'giggle' | 'butterfly' | 'bee' | 'noJar' | 'needs' | 'window' | 'tissue' | 'shoo' | 'sun' | 'calm' | 'noBird' | 'sing' | 'keep';
+export type TaskKind = 'water' | 'pet' | 'feed' | 'catch' | 'giggle' | 'butterfly' | 'bee' | 'noJar' | 'needs' | 'window' | 'tissue' | 'shoo' | 'sun' | 'calm' | 'noBird' | 'sing' | 'keep' | 'photo';
 
 export interface EventDef { t: number; kind: EventKind; side?: number; power?: number; dur?: number; n?: number }
 export interface TaskDef { kind: TaskKind; n?: number }
@@ -334,6 +334,13 @@ export class Day {
     } else this.count('shoo');
     this.emit({ type: 'shoo', id: th.id, kind: th.kind, x: th.x, y: th.y });
     this.end(th);
+  }
+
+  /** The camera (PLAN.md section 10, "take a photo of X"): a photo counts while a butterfly sits on her head. */
+  photo(): boolean {
+    const ok = this.threats.some((t) => t.kind === 'butterfly' && t.phase === 'act' && t.t > 3 && t.t < 9);
+    if (ok) this.count('photo');
+    return ok;
   }
 
   /** Cup her in two hands on one side (-1, 1), or 0 to let go. */
@@ -1162,6 +1169,7 @@ export class Day {
       case 'catch': return (c.catch ?? 0) >= n;
       case 'giggle': return (c.giggle ?? 0) >= n;
       case 'butterfly': return (c.butterfly ?? 0) >= n && !c.shooFriend;
+      case 'photo': return (c.photo ?? 0) >= 1;
       case 'bee': return (c.bee ?? 0) >= n;
       case 'noJar': return !c.jar;
       case 'needs': return this.needsAvg() >= (t.n ?? 60);

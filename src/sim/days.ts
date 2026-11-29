@@ -30,7 +30,8 @@ const W1: Spec[] = [
   { name: 'First Bloom', story: 'Her first sunny mane, and the bugs have noticed.', stage: 'bloom', seconds: 85,
     tools: ['water', 'food'], events: [E(14, 'fly', { side: -1 }), E(34, 'aphids', { n: 3 }), E(60, 'fly', { side: 1 })], tasks: [T('shoo', 3)], tip: 'Tap a bug to flick it away.' },
   { name: 'Sunny Mane', story: 'A butterfly wants to say hello. Let her land!', stage: 'bloom', seconds: 90, beam: true,
-    tools: ['water', 'food'], events: [E(16, 'butterfly', { side: -1 }), E(42, 'aphids', { n: 2 }), E(62, 'butterfly', { side: 1 })], tasks: [T('butterfly'), T('sun', 50)] },
+    tools: ['water', 'food'], events: [E(16, 'butterfly', { side: -1 }), E(42, 'aphids', { n: 2 }), E(62, 'butterfly', { side: 1 })], tasks: [T('butterfly'), T('photo'), T('sun', 50)],
+    tip: 'When the butterfly lands on her head, tap the camera for a photo!' },
   { name: 'Goodnight, Bloom', story: 'The windows keep swinging open. Tonight she folds up to become a wish.', stage: 'closing', seconds: 90,
     tools: ['water', 'food'], events: [E(22, 'draft', { side: -1, dur: 25, power: 0.55 }), E(58, 'draft', { side: 1, dur: 25, power: 0.55 })], tasks: [T('window', 2)], tip: 'Tap an open window to close it.' },
   { name: 'Wish Clock', story: 'She woke up as a puff! She is so very fragile now...', stage: 'puff', seconds: 80,
@@ -276,7 +277,8 @@ function compose(w: number, n: number, name: string, story: string): DayDef {
   if (hand?.heat && unlocked('hat', w, n)) tools.add('hat');
   if (n === HAND_TOOL_DAY[w]?.n) tools.add(HAND_TOOL_DAY[w].tool);
   const list = [...tools].slice(0, 6);
-  const tasks: TaskDef[] = hand?.tasks ?? pickTasks(r, stage, evs);
+  // "take a photo of X" (section 10): the butterflies' own Day asks for one
+  const tasks: TaskDef[] = [...(hand?.tasks ?? pickTasks(r, stage, evs)), ...(name === 'Butterfly Garden' ? [T('photo')] : [])];
   const l2 = Math.min(0.78, 0.6 + w * 0.012 + n * 0.004);
   const l3 = Math.min(0.92, 0.82 + w * 0.01 + n * 0.002);
   return {

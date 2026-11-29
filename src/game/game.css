@@ -121,7 +121,7 @@ body.left-handed #tray .tools { flex-direction: row-reverse; }
 @keyframes wp-mark { to { transform: scale(1.12); } }
 
 /* Dot's bubble and toasts */
-#bubble { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 4.8em); transform: translate(-50%, -10px); width: min(86vw, 22em); display: flex; gap: 0.5em; align-items: center; background: #fff; border-radius: 1.1em; padding: 0.55em 0.8em; box-shadow: 0 4px 0 #f0dcc0, 0 8px 18px rgba(91, 58, 46, 0.25); font-size: 0.82em; opacity: 0; transition: opacity 0.25s, transform 0.3s var(--wp-ease); }
+#bubble { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 7.1em); transform: translate(-50%, -10px); width: min(86vw, 22em); display: flex; gap: 0.5em; align-items: center; background: #fff; border-radius: 1.1em; padding: 0.55em 0.8em; box-shadow: 0 4px 0 #f0dcc0, 0 8px 18px rgba(91, 58, 46, 0.25); font-size: 0.82em; opacity: 0; transition: opacity 0.25s, transform 0.3s var(--wp-ease); }
 #bubble.show { opacity: 1; transform: translate(-50%, 0); }
 #bubble .dot { color: #e8322a; flex: none; }
 #toast { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 5.6em); transform: translateX(-50%); padding: 0.35em 0.9em; border-radius: 999px; background: rgba(91, 58, 46, 0.82); color: #fff; font-size: 0.85em; opacity: 0; white-space: nowrap; }

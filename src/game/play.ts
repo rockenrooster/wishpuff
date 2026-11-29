@@ -49,7 +49,9 @@ export class Play {
   private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private v3 = new THREE.Vector3();
   private v2 = new THREE.Vector2();
-  private pointer: { id: number; sx: number; sy: number; wx: number; wy: number; x0: number; y0: number; t0: number; moved: boolean; lx: number; ly: number; lt: number; speed: number; pot: boolean; cupping: boolean } | null = null;
+  private pointer: { id: number; sx: number; sy: number; wx: number; wy: number; x0: number; y0: number; t0: number; moved: boolean; lx: number; ly: number; lt: number; lts: number; speed: number; pot: boolean; cupping: boolean } | null = null;
+  /** when the last 'too quick' hint showed (game time) */
+  private quickAt = -99;
   private canAt = new THREE.Vector3(1.6, 1.2, 0.4);
   private pouring = false;
   private weatherT = 0;
@@ -221,23 +223,26 @@ export class Play {
     const w = this.toWorld(sx, sy);
     const now = this.time;
     const onPot = this.def.beam && w.y < 1.0 && Math.abs(w.x - this.day.potX) < 0.65;
-    this.pointer = { id, sx, sy, wx: w.x, wy: w.y, x0: sx, y0: sy, t0: now, moved: false, lx: w.x, ly: w.y, lt: now, speed: 0, pot: !!onPot, cupping: false };
+    this.pointer = { id, sx, sy, wx: w.x, wy: w.y, x0: sx, y0: sy, t0: now, moved: false, lx: w.x, ly: w.y, lt: now, lts: performance.now() / 1000, speed: 0, pot: !!onPot, cupping: false };
     if (this.tool === 'water') this.pouring = true;
     if (this.tool === 'shield') this.day.placeShield(w.x < this.day.head.x ? -1 : 1);
   }
 
-  pointerMove(id: number, sx: number, sy: number): void {
+  /** `stamp`: the event's own time in ms (touch screens send moves faster than frames are drawn) */
+  pointerMove(id: number, sx: number, sy: number, stamp = performance.now()): void {
     const p = this.pointer;
     if (!p || p.id !== id) return;
     const w = this.toWorld(sx, sy);
-    const dt = Math.max(1 / 240, this.time - p.lt);
+    // the finger's speed from the events' own clock, smoothed over about 70 ms whatever the touch rate
+    const ts = stamp / 1000;
+    const dt = Math.min(0.1, Math.max(0.004, ts - p.lts));
     const sp = Math.hypot(w.x - p.lx, w.y - p.ly) / dt;
-    p.speed = p.speed * 0.6 + sp * 0.4;
-    p.lx = w.x; p.ly = w.y; p.lt = this.time;
+    p.speed += (sp - p.speed) * (1 - Math.exp(-dt / 0.07));
+    p.lx = w.x; p.ly = w.y; p.lt = this.time; p.lts = ts;
     p.wx = w.x; p.wy = w.y; p.sx = sx; p.sy = sy;
     if (Math.hypot(sx - p.x0, sy - p.y0) > 12) p.moved = true;
     if (p.pot) { this.day.dragPot(w.x); return; }
-    if (this.tool === 'hand' && !p.cupping && p.moved) this.day.stroke(w.x, w.y, p.speed);
+    if (this.tool === 'hand' && !p.cupping && p.moved) this.day.stroke(w.x, w.y, p.speed, dt);
     if (this.tool === 'shield') this.day.placeShield(w.x < this.day.head.x ? -1 : 1);
   }
 
@@ -353,6 +358,8 @@ export class Play {
     switch (e.type) {
       case 'seedLost': {
         st.puff.setAttached(0, e.i!, false);
+        // the hint only when the finger itself knocked seeds off, and not often
+        if (e.cause === 'touch' && this.time - this.quickAt > 8) { this.quickAt = this.time; this.hud.toast('Too quick! Stroke her slowly'); }
         this.sound('sfx.seed.pip', { semi: (Math.random() - 0.3) * 6, pan: pan(e.x!) }, 0.04);
         this.haptics.pulse(6, 110);
         if (!st.anim.busy() && Math.random() < 0.35) st.anim.play('byebye');
@@ -371,10 +378,13 @@ export class Play {
         this.sound('vox.hum', {}, 1.2);
         this.haptics.pulse(5, 250);
         break;
+      case 'brisk':
+        // a little quick: a soft ring of air under the finger, her fluff shivers, nothing is lost
+        if (Math.random() < 0.15) this.vfx.emit('tooFast', at(e.x, e.y), { scale: 0.5 });
+        break;
       case 'tooFast':
         this.vfx.emit('tooFast', at(e.x, e.y));
         this.sound('sfx.whoosh.small', { gain: 0.6 }, 0.3);
-        if (Math.random() < 0.02) this.hud.toast('Gently!');
         break;
       case 'giggle':
         st.anim.play('giggle');

@@ -196,5 +196,19 @@ and not juddery"):**
   the gust hits; now a 40 ms fade) and an offset in the mower and twist sounds (filtered out). Now: no problems.
   What it cannot tell is whether a sound is pleasant: that is still the owner's ears.
 
-**Not done / next (the owner's playtest decides):** the owner's ears on all the sound (voice character, music mix);
+**Build 17 (the owner's first playtest notes, 2026-11-29: "Sounds are fine"; petting "says 'gently!' all the time
+like I'm doing it too hard"; "we have hazards that can make the dandelion sad right?"):**
+- **Petting fits a real finger**: the finger's speed was timed by drawn frames (touch screens send moves faster than
+  frames, so it came out high) and the gentle line was 1.7 world units a second (about 3.6 cm/s on a phone: slower
+  than anyone strokes). Now the speed comes from the touch events' own clock, smoothed over about 70 ms; a stroke up
+  to 3.5 units/s (about 7.5 cm/s) is a pet, up to 6 (about 13 cm/s) only makes the fluff shiver, faster knocks seeds
+  off. The "Gently!" toast that popped up at random on any quick move is gone: "Too quick! Stroke her slowly" shows
+  only when the finger really knocked a seed off, at most every 8 s. Checked on the emulator with touch events at
+  125 Hz: a slow stroke 5 pets and no loss, a brisk one no loss, a swipe 1 seed and the hint.
+- **Frights make her sad** (PLAN.md section 5, "Joy drains when scared", was missing): thunder, owls, fireworks,
+  the kitten, acorns, hail and grasshoppers now take Joy too, unless she is comforted (petting, a song). Already
+  there: thirst, hunger, no sun, the jar for too long, too much water, frost, losing seeds and shooing a friend.
+- Tests: 14 (the stroke test covers the three speeds; a new fright test); all 105 Days still in the bot bounds.
+
+**Not done / next (the owner's playtest decides):** the sound is accepted ("Sounds are fine"); next the rest of the playtest;
 the difficulty after real play; installing on a phone (only when asked); Google Play is out of scope.

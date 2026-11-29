@@ -67,7 +67,7 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
     const statik = day.threats.some((t) => t.kind === 'static' && t.phase === 'act');
     if (petting > 0) {
       petting -= dt;
-      if (!statik) day.stroke(day.head.x + Math.sin(now * 2) * 0.3, day.head.y + 0.2, r() < slip * 0.05 ? 3 : 1.0);
+      if (!statik) day.stroke(day.head.x + Math.sin(now * 2) * 0.3, day.head.y + 0.2, r() < slip * 0.05 ? 7 : 1.5, dt);
     } else if (!busy && (day.joy < 70 || (day.counts.pet ?? 0) < wantPet) && r() < dt * 0.6) petting = 1.5;
     // catch seeds in the air
     catchCd -= dt;

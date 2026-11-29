@@ -58,8 +58,21 @@ test('a fast finger loosens seeds, a slow one pets', () => {
   for (let i = 0; i < 60; i++) { d.stroke(d.head.x + 0.3, d.head.y, 0.8); d.step(1 / 60); }
   assert.equal(d.lost, 0);
   assert.ok((d.counts.pet ?? 0) >= 1);
-  for (let i = 0; i < 30; i++) { d.stroke(d.head.x + 0.3, d.head.y + 0.2, 8); d.step(1 / 60); }
+  // an ordinary stroke (about 6 cm/s on a phone) pets, a brisk one only makes the fluff shiver, a swipe loses seeds
+  for (let i = 0; i < 60; i++) { d.stroke(d.head.x + 0.3, d.head.y, 2.8); d.step(1 / 60); }
+  assert.equal(d.lost, 0);
+  for (let i = 0; i < 60; i++) { d.stroke(d.head.x + 0.3, d.head.y + 0.2, 5); d.step(1 / 60); }
+  assert.equal(d.lost, 0, 'a brisk stroke is only a warning');
+  for (let i = 0; i < 30; i++) { d.stroke(d.head.x + 0.3, d.head.y + 0.2, 10); d.step(1 / 60); }
   assert.ok(d.lost > 0);
+});
+
+test('a fright makes her sad unless comforted', () => {
+  const a = new Day(calm()), b = new Day(calm());
+  a.joy = b.joy = 70;
+  (a as unknown as { fright: number }).fright = 0.8;
+  for (let i = 0; i < 120; i++) { a.step(1 / 60); b.step(1 / 60); }
+  assert.ok(a.joy < b.joy - 3, `scared ${a.joy.toFixed(1)} vs calm ${b.joy.toFixed(1)}`);
 });
 
 test('the tissue saves a sneeze', () => {

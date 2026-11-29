@@ -284,7 +284,7 @@ class App {
       if (this.wishArmed) { if (this.wishArmed.y0 >= 0 && this.wishArmed.y0 - e.clientY > 90) this.blow(); return; }
       if (this.screen === 'flight') { this.flight?.pointerMove(e.pointerId, e.clientX, e.clientY); return; }
       if (this.screen === 'meadow') { this.meadow?.pointerMove(e.pointerId, e.clientX, e.clientY); return; }
-      if (this.screen === 'day') this.play?.pointerMove(e.pointerId, e.clientX, e.clientY);
+      if (this.screen === 'day') this.play?.pointerMove(e.pointerId, e.clientX, e.clientY, e.timeStamp);
     });
     const up = (e: PointerEvent) => {
       if (this.screen === 'flight') { this.flight?.pointerUp(e.pointerId); return; }

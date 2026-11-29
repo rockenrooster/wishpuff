@@ -68,7 +68,9 @@ export interface Threat {
 
 /** Tuning (bot-checked, TECH.md 4.7). */
 export const TUNE = {
-  gentle: 1.7,          // finger speed (world units / s) below which a stroke is a pet
+  // finger speeds in world units a second (her fluff is about 1.3 across; on a phone a unit is about 2 cm):
+  gentle: 3.5,          // below this a stroke is a pet (an ordinary slow stroke; owner, 2026-11-29: 1.7 said 'Gently!' all the time)
+  rough: 6.0,           // above this seeds fly; in between the fluff only shivers (a warning)
   kWind: 0.5,           // stress of a full-power gust on an exposed seed (times |wind|^1.3)
   kShake: 1.05,
   kTouch: 0.32,
@@ -202,8 +204,8 @@ export class Day {
 
   // ---- the player's actions --------------------------------------------------------------------
 
-  /** A finger moving at (x, y) in Puff's plane at `speed` world units a second. */
-  stroke(x: number, y: number, speed: number): void {
+  /** A finger moving at (x, y) in Puff's plane at `speed` world units a second, for `dt` seconds. */
+  stroke(x: number, y: number, speed: number, dt = 1 / 60): void {
     const d = Math.hypot(x - this.head.x, y - this.head.y);
     if (d > TUNE.haloR * 1.2 || this.jar.on) return;
     if (this.hasThreat('static', 'act')) {
@@ -211,7 +213,7 @@ export class Day {
       return;
     }
     if (speed <= TUNE.gentle) {
-      this.petT += 1 / 60;
+      this.petT += dt;
       if (this.petT > 0.35) {
         this.petT = 0;
         this.joy = clamp(this.joy + 3, 0, 100);
@@ -221,8 +223,11 @@ export class Day {
         // comfort counts against a coming boom or bang
         for (const th of this.threats) if ((th.kind === 'thunder' || th.kind === 'owl' || th.kind === 'fireworks') && th.phase === 'warn') th.saved = true;
       }
+    } else if (speed <= TUNE.rough) {
+      // a little quick: the fluff shivers under the finger, nothing lets go (the player feels the line coming)
+      this.emit({ type: 'brisk', x, y, v: speed });
     } else {
-      this.touch = { x, y, k: Math.max(this.touch.k, speed - TUNE.gentle) };
+      this.touch = { x, y, k: Math.max(this.touch.k, (speed - TUNE.rough) * 0.9) };
       this.emit({ type: 'tooFast', x, y, v: speed });
     }
   }
@@ -527,6 +532,8 @@ export class Day {
     this.threats = this.threats.filter((th) => th.phase !== 'done' || th.t < 1.5);
     for (const th of this.threats) if (th.phase === 'done') th.t += dt;
     // Puff's own shakes: fright, low joy
+    // a fright makes her sad too (PLAN.md section 5: Joy drains when scared), unless someone comforts her
+    if (this.fright > 0.15) this.joy = clamp(this.joy - this.fright * 10 * dt, 0, 100);
     this.fright = Math.max(0, this.fright - dt * 0.5);
     if (this.joy < 35) this.shake = Math.max(this.shake, 0.1 * (1 - this.joy / 35) + 0.02);
     if (this.fright > 0.3) this.shake = Math.max(this.shake, this.fright * 0.2);

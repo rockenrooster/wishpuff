@@ -175,6 +175,10 @@ const ANSWERS: Partial<Record<EventKind, ToolId[]>> = {
   moths: ['lantern'], fireworks: ['song', 'jar'], thunder: ['song'], child: ['bubbles'], bird: ['bubbles'], kitten: ['bubbles'],
   squirrel: ['bubbles'], mouse: ['bubbles'], acorn: ['umbrella'], heat: ['hat', 'umbrella'], hiccups: ['water'],
 };
+/** The tools that answer an event (the tray check, tools/traycheck.ts). */
+export function answersOf(kind: EventKind): ToolId[] {
+  return ANSWERS[kind] ?? [];
+}
 /** When each tool unlocks: [world, day]. */
 const UNLOCK: Record<ToolId, [number, number]> = {
   hand: [1, 1], water: [1, 1], food: [1, 3], tissue: [1, 10], ladybug: [1, 11], jar: [1, 14], shield: [2, 8], umbrella: [2, 9],
@@ -235,6 +239,8 @@ function compose(w: number, n: number, name: string, story: string): DayDef {
       const ev: EventDef = { t: r2(t), kind: p.kind };
       if (p.side) ev.side = r() < 0.5 ? -1 : 1;
       if (p.power) ev.power = r2((p.power[0] + r() * (p.power[1] - p.power[0]) * Math.min(1, n / 15)) * (1 + Math.max(0, w - 2) * 0.05));
+      // a steady wind lasts many seconds: never stronger than 1 (World 5's cold drafts reached 1.14 and stripped her)
+      if ((p.kind === 'wind' || p.kind === 'colddraft') && (ev.power ?? 0) > 1) ev.power = 1;
       if (p.dur) ev.dur = r2(p.dur[0] + r() * (p.dur[1] - p.dur[0]));
       if (p.n) ev.n = Math.round(p.n[0] + r() * (p.n[1] - p.n[0]));
       events.push(ev);
@@ -279,6 +285,21 @@ function compose(w: number, n: number, name: string, story: string): DayDef {
   const list = [...tools].slice(0, 6);
   // "take a photo of X" (section 10): the butterflies' own Day asks for one
   const tasks: TaskDef[] = [...(hand?.tasks ?? pickTasks(r, stage, evs)), ...(name === 'Butterfly Garden' ? [T('photo')] : [])];
+  // a full tray still holds what the tasks ask for and the only answer to a sneeze, drips or a roof slide (the least
+  // needed tool makes room; tools/traycheck.ts checks every Day)
+  const need = new Set<ToolId>();
+  for (const t of tasks) { if (t.kind === 'tissue') need.add('tissue'); if (t.kind === 'sing') need.add('song'); }
+  for (const e of evs) {
+    const k: ToolId | null = e.kind === 'sneeze' ? 'tissue' : e.kind === 'drips' ? 'umbrella' : e.kind === 'snowslide' ? 'jar' : null;
+    if (k && unlocked(k, w, n)) need.add(k);
+  }
+  for (const k of need) {
+    if (list.includes(k)) continue;
+    const keep = new Set<ToolId>(['water', 'food', ...need, ...(n === HAND_TOOL_DAY[w]?.n ? [HAND_TOOL_DAY[w].tool] : [])]);
+    let j = list.length - 1;
+    while (j >= 0 && keep.has(list[j])) j--;
+    if (j >= 0) list[j] = k;
+  }
   const l2 = Math.min(0.78, 0.6 + w * 0.012 + n * 0.004);
   const l3 = Math.min(0.92, 0.82 + w * 0.01 + n * 0.002);
   return {

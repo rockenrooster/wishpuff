@@ -181,5 +181,20 @@ and not juddery"):**
   the camera button calls it). Day 1-5 "Sunny Mane" teaches it (Dot points at the camera when the butterfly lands),
   "Butterfly Garden" (2-13) asks for one too. The careful bot takes it (3 stars on 1-5).
 
+**Build 16 (the last checks a machine can make, for the goal "finish the project"):**
+- **Difficulty, every Day**: `node tools/daycheck.ts 0 5` plays all 105 Days five times each with both bots (1,050
+  plays): the careful bot always gets 2 or 3 stars (3 stars on 94% of World 1's plays down to 59% of World 4's), the
+  novice never 0. It found **4 World 5 Days whose tray left out a tool they needed** (the tray holds 6 and filled in
+  event order: 5-19 "Countdown" had a tissue task with no tissue, and sneezes and drips with no tissue or umbrella;
+  5-06 and 5-13 no umbrella for drips; 5-17 no jar for a roof slide). A full tray now keeps the tasks' tools and the
+  only answer to a sneeze, drips or a roof slide (`compose` in `days.ts`; `node tools/traycheck.ts` and a test check
+  every Day). It also found **cold drafts up to power 1.14** for 11 s (they stripped a novice who missed the door):
+  steady winds are capped at 1. Two new tests: every tray, and every Day within the bot bounds (1 play each).
+- **Sound, every file**: `node tools/audio/lint.ts` decodes all 302 files (128 sounds, 9 pieces x 4 stems) and checks
+  for broken samples, clipping, silence, DC offset, a sound that stops while loud, a click at a loop's seam, a length
+  past the manifest's. It found the three "rise" sounds (wind, vacuum, mower) stopping at full loudness (a click as
+  the gust hits; now a 40 ms fade) and an offset in the mower and twist sounds (filtered out). Now: no problems.
+  What it cannot tell is whether a sound is pleasant: that is still the owner's ears.
+
 **Not done / next (the owner's playtest decides):** the owner's ears on all the sound (voice character, music mix);
 the difficulty after real play; installing on a phone (only when asked); Google Play is out of scope.

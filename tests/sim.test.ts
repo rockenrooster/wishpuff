@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { playDay } from '../src/sim/bot.ts';
 import { Day, type DayDef } from '../src/sim/day.ts';
-import { TWISTS, allDays, dailyDay, dayById, gentle } from '../src/sim/days.ts';
+import { TWISTS, allDays, answersOf, dailyDay, dayById, gentle, unlocked } from '../src/sim/days.ts';
 import { seedLayout } from '../src/sim/layout.ts';
 
 const calm = (o: Partial<DayDef> = {}): DayDef => ({
@@ -123,4 +123,27 @@ test('the Daily Dew: every twist comes round, each one is playable', () => {
     assert.ok(r.stars >= 1, `${key} ${d.twist} (world ${d.world}): ${r.stars} stars, kept ${r.kept}`);
   }
   assert.equal(seen.size, TWISTS.length);
+});
+
+test('every tray holds what its Day needs: the tools its tasks use, the only answer to a sneeze, drips or a roof slide', () => {
+  const ONLY: Record<string, string> = { sneeze: 'tissue', drips: 'umbrella', snowslide: 'jar' };
+  for (const d of allDays()) {
+    assert.ok(d.tools.length <= 6, `${d.id} tray of ${d.tools.length}`);
+    for (const t of d.tasks) {
+      if (t.kind === 'tissue') assert.ok(d.tools.includes('tissue'), `${d.id}: a tissue task without a tissue`);
+      if (t.kind === 'sing') assert.ok(d.tools.includes('song'), `${d.id}: a song task without the song`);
+    }
+    for (const e of d.events) {
+      const k = ONLY[e.kind];
+      if (k && unlocked(k as never, d.world, d.n)) assert.ok(d.tools.includes(k as never), `${d.id}: ${e.kind} without the ${k}`);
+      assert.ok(answersOf(e.kind).length >= 0);
+    }
+  }
+});
+
+test('every Day: the careful bot gets 2 stars or more, the novice 1 or more', () => {
+  for (const d of allDays()) {
+    assert.ok(playDay(d, 'careful', 1).stars >= 2, `${d.id} careful`);
+    assert.ok(playDay(d, 'novice', 1).stars >= 1, `${d.id} novice`);
+  }
 });

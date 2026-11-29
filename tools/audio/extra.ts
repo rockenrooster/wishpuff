@@ -508,7 +508,7 @@ export const EXTRA: Recipe[] = [
       const out = buf(1.2);
       [[0, 0], [7, 0.12], [4, 0.24], [12, 0.42]].forEach(([s, at], k) => pluck(out, semis(587, s), at, 0.5, 0.6, 0.65, 390 + k));
       whoosh(out, 0.3, 0.5, 600, 1500, 0.5, 0.3, 395);
-      return reverb(out, 0.25, 0.8, 0.4);
+      return biquad(reverb(out, 0.25, 0.8, 0.4), 'hp', 30, 0.707);
     },
   },
   {

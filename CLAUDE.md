@@ -19,6 +19,8 @@ Read `docs/PROGRESS.md` first (what exists and what is next), then `docs/PLAN.md
 | Bake audio into `public/audio` (ffmpeg) | `npm run audio` (`node tools/audio/bake.ts missing`: only new files) |
 | Spectrograms of sound recipes | `node tools/audio/specs.ts sfx.gust vox.giggle` (captures/spec_*.png) |
 | The bot over the Daily Dew's twists | `node tools/dailycheck.ts [count]` |
+| Every Day's tray holds the tools it needs | `node tools/traycheck.ts` |
+| Every sound file checked (clips, clicks, loop seams, NaN; ffmpeg) | `node tools/audio/lint.ts` |
 | Android debug APK into `apk\wishpuff-debug.apk` (JDK 17, Capacitor 6) | `build-apk.cmd` |
 | The emulator (AVD Wishpuff_API35, port 5610, headless, silent, 4 cores) | `tools/emu.sh start`, `install`, `launch`, `shot <png>`, `js "<expr>"`, `log`, `stop` |
 | Build, install and shoot states on the emulator | `tools/look.sh <name> "<js>" ...` (NOBUILD=1 to skip the build) |

@@ -1,7 +1,7 @@
 /**
  * Effects (ART_AUDIO.md 2.5): airy, glassy and soft. Each recipe renders variant v as a mono buffer.
  */
-import { type Buf, SR, biquad, buf, curve, fm, gain, loopWrap, mix, modal, noise, osc, pluck, reverb, rng } from './synth.ts';
+import { type Buf, SR, biquad, buf, curve, fade, fm, gain, loopWrap, mix, modal, noise, osc, pluck, reverb, rng } from './synth.ts';
 import type { Recipe } from './voices.ts';
 
 const TAU = Math.PI * 2;
@@ -78,8 +78,9 @@ export const SFX: Recipe[] = [
       const tmp = buf(1.6);
       noise(tmp, { dur: 1.6, amp: (t) => Math.pow(t / 1.6, 2.2), seed: v + 7, pink: true });
       biquad(tmp, 'bp', (t) => 300 + 1300 * Math.pow(t / 1.6, 1.5), 1.2);
-      mix(out, tmp);
-      osc(out, { freq: (t) => 500 + 600 * (t / 1.6), dur: 1.6, amp: (t) => Math.pow(t / 1.6, 3) * 0.03 });
+      osc(tmp, { freq: (t) => 500 + 600 * (t / 1.6), dur: 1.6, amp: (t) => Math.pow(t / 1.6, 3) * 0.03 });
+      // it rises into the gust: a 40 ms fade at the top, so it never stops with a click
+      mix(out, fade(tmp, 0, 0.04));
       return out;
     },
   },
@@ -501,7 +502,7 @@ export const SFX: Recipe[] = [
       osc(tmp, { type: 'saw', freq: (t) => 95 + t * 10, dur: 3, amp: (t) => Math.pow(t / 3, 1.5) * 0.5 });
       noise(tmp, { dur: 3, amp: (t) => Math.pow(t / 3, 1.5) * 0.4, seed: 290 });
       biquad(tmp, 'lp', (t) => 400 + 1400 * (t / 3), 0.9);
-      mix(out, tmp);
+      mix(out, fade(tmp, 0, 0.04));
       return out;
     },
   },
@@ -513,7 +514,9 @@ export const SFX: Recipe[] = [
       osc(tmp, { type: 'pulse', duty: 0.3, freq: (t) => 48 + t * 4, dur: 3, amp: (t) => Math.pow(t / 3, 1.4) * 0.5 });
       noise(tmp, { dur: 3, amp: (t) => Math.pow(t / 3, 1.4) * 0.3, seed: 295 });
       biquad(tmp, 'lp', (t) => 300 + 1000 * (t / 3), 0.9);
-      mix(out, tmp);
+      // the pulse wave leans to one side: take the offset out (a thump), and fade the top (a click)
+      biquad(tmp, 'hp', 30, 0.707);
+      mix(out, fade(tmp, 0, 0.04));
       return out;
     },
   },

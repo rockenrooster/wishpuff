@@ -272,5 +272,5 @@ export function buildWindowsill(look: Look): WorldSet {
   return set;
 }
 
-export const SETS: Record<number, (look: Look) => WorldSet> = { 1: buildWindowsill };
+
 void GLSL_NOISE;

@@ -219,7 +219,7 @@ function compose(w: number, n: number, name: string, story: string): DayDef {
   const stage: StageId = n === 21 ? 'wish' : STAGE_START[w][n - 1] ?? 'puff';
   const night = (NIGHTS[w] ?? []).includes(n);
   const hand = HAND[`${w}-${n}`];
-  const seconds = n === 21 ? 45 : hand?.boss ? 110 : Math.round(85 + Math.min(n, 18) * 1.6 + r() * 8);
+  const seconds = n === 21 ? 600 : hand?.boss ? 110 : Math.round(85 + Math.min(n, 18) * 1.6 + r() * 8);
   // the difficulty budget rises through the world and from world to world
   const budget = stage === 'puff' ? 2.2 + (w - 2) * 0.6 + n * 0.22 : 1.2;
   const pool = POOLS[w].filter((p) => p.from <= n && (!p.night || night));
@@ -299,7 +299,7 @@ let cache: DayDef[] | null = null;
 export function allDays(): DayDef[] {
   if (cache) return cache;
   const out: DayDef[] = W1.map((s, i) => fromSpec(i + 1, s));
-  out.push(fromSpec(21, { name: 'First Wish', story: 'Her puff is perfect. Time to make your very first wish.', stage: 'wish', seconds: 45, tools: ['water', 'food'] }));
+  out.push(fromSpec(21, { name: 'First Wish', story: 'Her puff is perfect. Time to make your very first wish.', stage: 'wish', seconds: 600, tools: [] }));
   for (let w = 2; w <= 5; w++) NAMES[w].forEach(([name, story], i) => out.push(compose(w, i + 1, name, story)));
   cache = out;
   return out;

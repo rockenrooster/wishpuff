@@ -650,6 +650,21 @@ export class Day {
     }
   }
 
+  /** The wish: every seed lets go at once and rises. */
+  blowAll(): number {
+    let n = 0;
+    for (let i = 0; i < this.n; i++) {
+      if (!this.attached[i]) continue;
+      this.detach(i, 'wish');
+      const f = this.flyers[this.flyers.length - 1];
+      for (const g of this.flyers) if (g.i === i && g.alive) { g.vy = 1.6 + this.r() * 1.6; g.vx = this.dir[i * 3] * 1.4 + (this.r() - 0.5); g.life = 3.5 + this.r() * 1.5; }
+      void f;
+      n++;
+    }
+    this.joy = 100;
+    return n;
+  }
+
   /** Let seed i go: it becomes a flyer. */
   detach(i: number, cause: string): void {
     if (!this.attached[i]) return;

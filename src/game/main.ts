@@ -7,6 +7,8 @@ import { icon } from '../assets/ui/icons.ts';
 import type { DayDef, TaskDef } from '../sim/day.ts';
 import { DAYS_PER_WORLD, WORLDS, allDays, dayById } from '../sim/days.ts';
 import { AudioEngine, Haptics } from './audio.ts';
+import { Flight, type FlightResult } from './flight.ts';
+import { Meadow } from './meadow.ts';
 import { TOOL_INFO } from './hud.ts';
 import { Play, type PlayResult } from './play.ts';
 import { freshSave, loadSave, totalStars, writeSave, type Save } from './save.ts';
@@ -24,7 +26,7 @@ interface UpdaterPlugin {
   addListener(event: 'progress', f: (e: { fraction: number }) => void): unknown;
 }
 
-type Screen = 'title' | 'map' | 'intro' | 'day' | 'end';
+type Screen = 'title' | 'map' | 'intro' | 'day' | 'end' | 'flight' | 'meadow';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -68,7 +70,13 @@ class App {
   haptics = new Haptics();
   screen: Screen = 'title';
   play: Play | null = null;
+  flight: Flight | null = null;
+  meadow: Meadow | null = null;
   current: DayDef | null = null;
+  /** the wish: waiting for a swipe up (the pointer's start y) */
+  wishArmed: { y0: number } | null = null;
+  /** seeds planted by the last flight (for its score card) */
+  planted = -1;
   mapWorld = 1;
   time = 0;
   last = performance.now();
@@ -144,6 +152,7 @@ class App {
   }
 
   back(exit: () => void): void {
+    if (this.screen === 'meadow') { this.showTitle(); return; }
     if ($('cards').innerHTML) {
       if (this.screen === 'day' && this.play?.paused) { this.resume(); return; }
       $('cards').innerHTML = '';
@@ -204,11 +213,23 @@ class App {
     const c = this.canvas;
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture?.(e.pointerId);
+      if (this.wishArmed) { this.wishArmed.y0 = e.clientY; return; }
+      if (this.screen === 'flight' && this.flight) { this.flight.pointerDown(e.pointerId, e.clientX, e.clientY); return; }
+      if (this.screen === 'meadow' && this.meadow) { this.meadow.pointerDown(e.pointerId, e.clientX, e.clientY); return; }
       if (this.screen === 'day' && this.play) this.play.pointerDown(e.pointerId, e.clientX, e.clientY);
       else if (this.screen === 'title') this.pokeTitle(e.clientX, e.clientY);
     });
-    c.addEventListener('pointermove', (e) => { if (this.screen === 'day') this.play?.pointerMove(e.pointerId, e.clientX, e.clientY); });
-    const up = (e: PointerEvent) => { if (this.screen === 'day') this.play?.pointerUp(e.pointerId); };
+    c.addEventListener('pointermove', (e) => {
+      if (this.wishArmed) { if (this.wishArmed.y0 >= 0 && this.wishArmed.y0 - e.clientY > 90) this.blow(); return; }
+      if (this.screen === 'flight') { this.flight?.pointerMove(e.pointerId, e.clientX, e.clientY); return; }
+      if (this.screen === 'meadow') { this.meadow?.pointerMove(e.pointerId, e.clientX); return; }
+      if (this.screen === 'day') this.play?.pointerMove(e.pointerId, e.clientX, e.clientY);
+    });
+    const up = (e: PointerEvent) => {
+      if (this.screen === 'flight') { this.flight?.pointerUp(e.pointerId); return; }
+      if (this.screen === 'meadow') { this.meadow?.pointerUp(e.pointerId, e.clientX, e.clientY); return; }
+      if (this.screen === 'day') this.play?.pointerUp(e.pointerId);
+    };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
   }
@@ -250,7 +271,9 @@ class App {
       this.stage.setTier(this.governor.tier);
       this.resize();
     }
-    if (this.play && (this.screen === 'day' || this.screen === 'end')) this.play.update(dt, this.time);
+    if (this.flight) { this.flight.update(dt, this.time); this.flightHud(); }
+    else if (this.meadow) this.meadow.update(dt, this.time);
+    else if (this.play && (this.screen === 'day' || this.screen === 'end')) this.play.update(dt, this.time);
     else this.titleIdle(dt);
     this.stage.frame(this.time, dt);
     if (this.debug) $('debug').textContent = `${this.stage.tier} x${this.governor.scale} p90 ${this.governor.p90().toFixed(1)} ms ${this.play ? `t ${this.play.day.t.toFixed(1)} kept ${(this.play.day.kept * 100).toFixed(0)}%` : ''}`;
@@ -292,7 +315,10 @@ class App {
         ${this.homeScreenHint()}
         <button class="wp-btn big hit" data-a="play">${icon('play', 30)} Play</button>
         <div class="row">
-          <button class="wp-btn round clover hit" data-a="settings" aria-label="Settings">${icon('settings', 26)}</button>
+          <button class="wp-btn clover hit" data-a="meadow">${icon('meadow', 26)} Meadow <span class="ct">${this.save.meadow.plants.length}</span></button>
+        </div>
+        <div class="row">
+          <button class="wp-btn round cream hit" data-a="settings" aria-label="Settings">${icon('settings', 26)}</button>
           <div class="wp-pill stars">${icon('star', 18)} ${stars}</div>
           <div class="wp-pill wishes">${icon('wish', 18)} ${this.save.wishes}</div>
         </div>
@@ -301,6 +327,7 @@ class App {
     this.on($('screen'), {
       play: () => (this.save.name && this.save.flags.named ? this.showMap() : this.nameCard(() => this.showMap())),
       settings: () => this.settingsCard(),
+      meadow: () => this.showMeadow(),
       update: () => this.update(),
       a2hs: () => { this.save.flags.homeHint = true; this.persist(); this.showTitle(); },
     });
@@ -420,13 +447,152 @@ class App {
     p.onEnd = (r) => this.endCard(d, r);
     p.onPause = () => this.pauseMenu();
     this.play = p;
+    if (d.stage === 'wish') window.setTimeout(() => { if (this.play === p) this.wishButton(d); }, 2500);
+  }
+
+  // ---- the Wish (PLAN.md section 12) -------------------------------------------------------------
+
+  wishButton(d: DayDef): void {
+    $('screen').innerHTML = `<div class="wishbar"><button class="wp-btn big hit" data-a="wish">${icon('wish', 30)} Make a wish</button></div>`;
+    this.play?.hud.say(`Her puff is perfect: ${esc(this.save.name)} is ready. Make a wish!`, 6000);
+    this.on($('screen'), { wish: () => this.wishCard(d) });
+  }
+
+  wishCard(d: DayDef): void {
+    const WISHES: Record<number, string[]> = {
+      1: ['A friend to play with', 'Sunshine every morning', 'A little hat for my head'],
+      2: ['A garden full of bees', 'Rain that only waters', 'Seeds that fly far'],
+      3: ['To touch a cloud', 'A kite of my own', 'Wind that is always kind'],
+      4: ['Lanterns in every tree', 'A puddle to splash in', 'A song for the owl'],
+      5: ['Spring, at last', 'A meadow full of Dandelings', 'To stay together forever'],
+    };
+    const list = WISHES[d.world] ?? WISHES[1];
+    $('screen').innerHTML = '';
+    $('cards').innerHTML = `
+      <div class="scrim"></div>
+      <div class="wp-card card wish">
+        <h2>Close your eyes...</h2>
+        <p class="story">...and make a wish with ${esc(this.save.name)}.</p>
+        ${list.map((w, i) => `<button class="wp-btn ${['sky', 'blossom', 'clover'][i]} hit wishopt" data-a="w${i}">${icon('wish', 22)} ${esc(w)}</button>`).join('')}
+      </div>`;
+    const choose = (i: number) => {
+      $('cards').innerHTML = '';
+      this.save.flags[`wish_w${d.world}`] = i;
+      this.persist();
+      $('screen').innerHTML = `<div class="blowhint"><div class="arrow">${icon('next', 40)}</div><b>Swipe up to blow!</b></div>`;
+      this.wishArmed = { y0: -1 };
+    };
+    this.on($('cards'), { w0: () => choose(0), w1: () => choose(1), w2: () => choose(2) });
+  }
+
+  blow(): void {
+    if (!this.wishArmed || !this.play || !this.current) return;
+    this.wishArmed = null;
+    $('screen').innerHTML = '';
+    const d = this.current;
+    const n = this.play.wishBlow();
+    this.play.hud.hide();
+    window.setTimeout(() => this.startFlight(d, Math.max(n, 40)), 3600);
+  }
+
+  startFlight(d: DayDef, seeds: number): void {
+    this.endPlay();
+    this.setScreen('flight');
+    const f = new Flight(this.stage, d.world, seeds, this.audio, this.haptics);
+    f.onEnd = (r) => this.flightEnd(d, r);
+    this.flight = f;
+    $('hud').innerHTML = `<div class="flighthud"><div class="wp-pill">${icon('seed', 20)} <b id="flN">${seeds}</b></div><div class="height"><i id="flH"></i></div><div class="wp-pill">${icon('wish', 18)} <b id="flD">0</b></div></div>`;
+    this.toast('Drag to blow them along. Flick for a gust!');
+  }
+
+  flightHud(): void {
+    const f = this.flight;
+    if (!f) return;
+    const n = document.getElementById('flN'), h = document.getElementById('flH'), dd = document.getElementById('flD');
+    if (n) n.textContent = String(f.alive());
+    if (h) h.style.height = `${Math.round(f.progress() * 100)}%`;
+    if (dd) dd.textContent = String(f.dew);
+  }
+
+  flightEnd(d: DayDef, r: FlightResult): void {
+    const k = r.total ? r.planted / r.total : 0;
+    const stars = k >= 0.75 ? 3 : k >= 0.5 ? 2 : 1;
+    // the seeds that landed become Dandelings in the Meadow
+    const m = this.save.meadow;
+    for (let i = 0; i < r.planted; i++) {
+      const roll = Math.random();
+      const colour = roll < 0.01 ? 11 : roll < 0.03 ? 10 : roll < 0.05 ? 9 : roll < 0.6 ? 0 : 1 + Math.floor(Math.random() * 8);
+      m.plants.push({ id: m.next++, colour, x: (Math.random() - 0.5) * 16, z: -2 - Math.random() * 12, born: Date.now() });
+    }
+    if (m.plants.length > 400) m.plants.splice(0, m.plants.length - 400);
+    const res: PlayResult = { stars, kept: k, needs: 100, tasks: [], wishes: r.planted + r.dew + 25, caught: 0 };
+    if (this.flight) { this.flight.dispose(); this.flight = null; }
+    $('hud').innerHTML = '';
+    this.planted = r.planted;
+    this.endCard(d, res);
+  }
+
+  toast(text: string): void {
+    const t = $('toast');
+    t.textContent = text;
+    t.classList.remove('show');
+    void t.offsetWidth;
+    t.classList.add('show');
   }
 
   endPlay(): void {
+    this.wishArmed = null;
     if (this.play) {
       this.play.dispose();
       this.play = null;
     }
+    if (this.flight) {
+      this.flight.dispose();
+      this.flight = null;
+      $('hud').innerHTML = '';
+    }
+    if (this.meadow) {
+      this.meadow.dispose();
+      this.meadow = null;
+      $('hud').innerHTML = '';
+      $('tray').innerHTML = '';
+      const st = this.stage;
+      if (st.set) { st.camera.position.copy(st.set.camPos); st.camera.lookAt(st.set.camTarget); }
+    }
+  }
+
+  // ---- the Meadow (PLAN.md section 13) ------------------------------------------------------------
+
+  showMeadow(): void {
+    this.endPlay();
+    $('screen').innerHTML = '';
+    this.setScreen('meadow');
+    this.stage.setWorld(3);
+    this.stage.setPuffStage(3);
+    this.stage.puff.setLayout(0, this.stage.puff.seedsPer);
+    const m = new Meadow(this.stage, this.save, this.audio, this.haptics);
+    m.onToast = (s) => this.toast(s);
+    m.onWishes = (n) => { this.save.wishes += n; this.persist(); };
+    this.meadow = m;
+    const n = m.count();
+    $('hud').innerHTML = `<div class="meadowtop"><button class="wp-btn round small cream hit" data-a="home" aria-label="Home">${icon('home', 22)}</button><div class="wp-pill">${icon('meadow', 20)} <b>${n}</b> Dandelings</div><div class="wp-pill">${icon('wish', 18)} <b id="mwish">${this.save.wishes}</b></div></div>`;
+    $('tray').innerHTML = `<div class="wp-bar tools">
+      <button class="wp-btn round tool sky hit" data-m="rain" aria-label="Rain">${icon('umbrella', 28)}</button>
+      <button class="wp-btn round tool lilac hit" data-m="sing" aria-label="Sing">${icon('song', 28)}</button>
+      <button class="wp-btn round tool cream hit" data-m="breeze" aria-label="Breeze">${icon('seed', 28)}</button>
+      <button class="wp-btn round tool butter hit" data-m="night" aria-label="Day and night">${icon('lantern', 28)}</button>
+    </div>`;
+    this.on($('hud'), { home: () => this.showTitle() });
+    $('tray').querySelectorAll<HTMLElement>('[data-m]').forEach((b) => b.addEventListener('click', () => {
+      this.audio.play('ui.tap');
+      const k = b.dataset.m!;
+      if (k === 'rain') m.rain();
+      if (k === 'sing') m.sing();
+      if (k === 'breeze') { m.breeze(); const w = document.getElementById('mwish'); if (w) w.textContent = String(this.save.wishes); }
+      if (k === 'night') m.toggleNight();
+    }));
+    if (!n) this.toast('Make a wish to plant your first Dandelings here');
+    else this.toast('Tap a Dandeling. Drag to look around.');
   }
 
   pauseMenu(): void {
@@ -471,7 +637,8 @@ class App {
     const nextOpen = next && (next.world === d.world || next.n === 1);
     this.audio.play(`sfx.end.${r.stars}`);
     this.audio.duck(-6, 0.2, 1.5, 1.5);
-    const fluff = this.play?.day.n ? `<div class="kept"><b>${Math.round(r.kept * 100)}%</b> of her fluff kept</div>` : '';
+    const fluff = this.planted >= 0 ? `<div class="kept"><b>${this.planted}</b> seeds landed in the faraway meadow</div>` : this.play?.day.n ? `<div class="kept"><b>${Math.round(r.kept * 100)}%</b> of her fluff kept</div>` : '';
+    this.planted = -1;
     $('cards').innerHTML = `
       <div class="scrim"></div>
       <div class="wp-card card end">

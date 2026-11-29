@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { WORLD_LIGHT, applyRig, rigAt, sunDir, type Rig, type Tier } from '../assets/art/lighting.ts';
 import { createLook, type Look } from '../assets/art/look.ts';
 import { createDandelions, createFlyingSeeds, type DandelionField, type FlyingSeeds } from '../assets/art/puff.ts';
-import { POT, SETS, buildPot, type WorldSet } from '../assets/art/sets.ts';
+import { POT, buildPot, type WorldSet } from '../assets/art/sets.ts';
+import { SETS } from '../assets/art/worlds.ts';
 import { createSky, type Sky } from '../assets/art/sky.ts';
 import { PuffAnimator, applyPose } from './puffAnim.ts';
 
@@ -28,6 +29,8 @@ export class Stage {
   clock = 0.35;
   night = 0;
   flash = 0;
+  /** haze multiplier (the Meadow looks far down the hill) */
+  fogK = 1;
   /** the wind at Puff (x, z) and gustiness */
   wind = new THREE.Vector3();
   private rig: Rig = { ...WORLD_LIGHT[0].keys[1] };
@@ -121,6 +124,7 @@ export class Stage {
       this.key.lerp(mk, this.night).normalize();
     }
     applyRig(this.look.uniforms, this.rig, this.key, this.flash);
+    this.look.uniforms.uFogDensity.value *= this.fogK;
     this.look.uniforms.uDapple.value = wl.dapple;
     this.look.fx.bloom = this.rig.bloom;
     if (this.set && this.lastKey.angleTo(this.key) > 0.03) {

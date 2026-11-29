@@ -806,6 +806,28 @@ export class Play {
     if (this.def.night && Math.random() < dt * 1.5) this.vfx.put(SHAPE.glow, (Math.random() - 0.5) * 5, 0.5 + Math.random() * 2.5, (Math.random() - 0.5) * 2, 0, 0.05, 0, 5, 0xd8ff80, 2.2, 0.05);
   }
 
+  /** The wish: she breathes in, then her whole puff bursts into the sky. */
+  wishBlow(): number {
+    const st = this.stage;
+    st.anim.play('wish');
+    this.audio.play('vox.ooh');
+    this.audio.setStems({ calm: 1, sparkle: 1, tension: 0, night: 0 }, 0.5);
+    const d = this.day;
+    window.setTimeout(() => {
+      const n = d.blowAll();
+      for (let i = 0; i < d.n; i++) st.puff.setAttached(0, i, false);
+      this.vfx.emit('sparkles', this.v3.set(d.head.x, d.head.y, d.head.z + 0.3), { color: 0xfff0b0, scale: 2.2, n: 30 });
+      this.vfx.emit('hearts', this.v3.set(d.head.x, d.head.y + 0.4, d.head.z + 0.3));
+      this.audio.play('sfx.gust');
+      this.audio.play('sfx.end.3', { delay: 0.2 });
+      this.audio.play('vox.yay', { delay: 0.9 });
+      this.haptics.pulse([30, 40, 30, 40, 60]);
+      void n;
+    }, 1500);
+    d.out.length = 0;
+    return d.attachedCount();
+  }
+
   pause(on: boolean): void {
     this.paused = on;
     if (on) { this.day.pour(null); this.pouring = false; this.pointer = null; this.day.cup(0); }

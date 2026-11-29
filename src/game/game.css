@@ -127,3 +127,19 @@ body.left-handed #tray .tools { flex-direction: row-reverse; }
 #toast { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 5.6em); transform: translateX(-50%); padding: 0.35em 0.9em; border-radius: 999px; background: rgba(91, 58, 46, 0.82); color: #fff; font-size: 0.85em; opacity: 0; white-space: nowrap; }
 #toast.show { animation: wp-toast 1.8s ease both; }
 @keyframes wp-toast { 10%, 80% { opacity: 1; transform: translate(-50%, -6px); } to { opacity: 0; } }
+
+/* ---- the wish and the flight ---- */
+.wishbar { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 6.5em); display: flex; justify-content: center; }
+.wishbar .wp-btn { animation: wp-breathe 1.6s ease-in-out infinite; }
+.card.wish .wishopt { width: 100%; font-size: 0.95em; }
+.blowhint { position: absolute; left: 0; right: 0; bottom: 14%; display: flex; flex-direction: column; align-items: center; gap: 0.3em; color: #fff; text-shadow: 0 2px 6px rgba(60, 40, 30, 0.6); font-size: 1.3em; }
+.blowhint .arrow { transform: rotate(-90deg); animation: wp-up 1s ease-in-out infinite; }
+@keyframes wp-up { 50% { translate: 0 -14px; } }
+.flighthud { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 10px); display: flex; justify-content: space-between; align-items: center; padding: 0 12px; }
+.flighthud .height { position: absolute; right: 10px; top: 3.5em; width: 0.6em; height: 40vh; border-radius: 999px; background: rgba(255, 255, 255, 0.45); overflow: hidden; display: flex; align-items: flex-end; }
+.flighthud .height i { display: block; width: 100%; background: linear-gradient(180deg, #ffe680, #ffb020); border-radius: 999px; }
+
+/* ---- the Meadow ---- */
+.meadowtop { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 8px); display: flex; gap: 0.5em; align-items: center; padding: 0 10px; }
+.meadowtop .wp-pill:last-child { margin-left: auto; }
+.title .ct { background: rgba(255, 255, 255, 0.7); border-radius: 999px; padding: 0 0.45em; font-size: 0.8em; }

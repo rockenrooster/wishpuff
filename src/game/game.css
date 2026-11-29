@@ -4,6 +4,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #fff4d6; ove
 #ui { position: fixed; inset: 0; pointer-events: none; font-size: var(--wp-unit); }
 #ui > * { pointer-events: none; }
 #ui .hit, #ui button, #ui input, #ui .scroll { pointer-events: auto; }
+/* a card takes the touches on it, text and all: a long card scrolls under the finger and nothing behind it reacts */
+#cards .wp-card, #screen .wp-card { pointer-events: auto; }
 #debug { position: absolute; left: 4px; bottom: 4px; font: 11px/1.3 monospace; color: #5b3a2e; background: rgba(255, 255, 255, 0.6); padding: 2px 4px; border-radius: 4px; white-space: pre; }
 #debug:empty { display: none; }
 .wp svg { display: block; }
@@ -277,3 +279,8 @@ body.left-handed #tray .tools { flex-direction: row-reverse; }
 .toybox .toy.locked { background: #f4ead8; border-style: dashed; color: #a08a78; }
 .toybox .toy.locked svg { color: #c0a890; }
 .toybox .toy.locked:hover { border-color: #e8608e; }
+/* the wish's swipe: a layer over the whole screen (the tools and the screen's edge cannot take the finger), the hint over her */
+.blowzone { position: absolute; inset: 0; pointer-events: auto !important; touch-action: none; z-index: 5; }
+.blowzone .blowhint { bottom: auto; top: 26%; pointer-events: none; }
+/* the Album's tabs stay at the top while its page scrolls (they scrolled away under the finger) */
+.card.album .tabs { position: sticky; top: -0.6em; z-index: 2; box-shadow: 0 6px 10px -6px rgba(91, 58, 46, 0.25); }

@@ -117,9 +117,11 @@ test('gentle mode: fewer bumps, never easier to fail', () => {
     for (const e of g.events) assert.ok(d.events.some((o) => o.t === e.t && o.kind === e.kind), d.id);
   }
   assert.ok(fewer > 60, `only ${fewer} Days got gentler`);
+  // on average over several plays (one play is a coin toss either way)
   for (const id of ['1-20', '3-14', '5-20']) {
     const d = dayById(id)!;
-    assert.ok(playDay(gentle(d), 'novice', 3).kept >= playDay(d, 'novice', 3).kept - 0.05, id);
+    const avg = (def: DayDef) => [1, 2, 3, 4, 5, 6].reduce((n, s) => n + playDay(def, 'novice', s).kept, 0) / 6;
+    assert.ok(avg(gentle(d)) >= avg(d) - 0.02, id);
   }
 });
 

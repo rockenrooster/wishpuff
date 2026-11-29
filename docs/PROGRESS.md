@@ -210,5 +210,29 @@ like I'm doing it too hard"; "we have hazards that can make the dandelion sad ri
   there: thirst, hunger, no sun, the jar for too long, too much water, frost, losing seeds and shooing a friend.
 - Tests: 14 (the stroke test covers the three speeds; a new fright test); all 105 Days still in the bot bounds.
 
+**Build 18 (the owner: "I can't get the wish mechanic to work at all"; "Make sure all the mechanics work well with
+great UI and UX"):** every mechanic now checked the way a player does it: `tools/touch.sh` sends Android's own taps,
+holds and swipes to the emulator (the WebView sees a finger), `node tools/mechcheck.ts` runs 49 checks (every Day tool
+and gesture, the Wish, the flight, the Meadow, the cards) and reads the game's state. The earlier checks called the
+game's functions or dispatched events from JS, which skipped what a finger meets. What real touches found and fixed:
+- **The Wish**: with the mic setting on, choosing a wish asked Android for the microphone right then; its dialog
+  paused the game (the pause card covered the swipe). Now the microphone is asked for when the setting is switched
+  on, the Wish never asks or pauses, and the swipe is caught by a layer over the whole screen (a swipe started on
+  the tool tray or the screen's edge was lost), up 70 px anywhere or a quick flick; a tap says what to do.
+- **Cards ignored a finger on their text**: the UI layer passes touches through except on buttons, so long cards
+  (the Album's goals, Help) did not scroll under a finger, and the photo-decorating canvas never got a touch
+  (stickers could not be placed). Cards now take the touches on them; the Album's tabs stay pinned while it scrolls.
+- **Off the screen**: the bee's flower (x 1.9) and the sprinkler's tap (x 2.0, and nothing drawn) were past the edge
+  of a phone in portrait; the flower is at 1.25 and a garden tap (green pipe, red wheel, glowing while it sprays)
+  stands at -1.3. The grasshopper sat and hopped off-screen; it now hops in view.
+- **Seeds blown off raced away** (2.4 units/s, off the screen in under a second): they float now (at most 0.8/s
+  sideways), 2-5 s to catch as PLAN.md says; a fingertip-wide catch zone.
+- **With the watering can picked, a tap poured**: a quick tap is the hand now (catch, flick, close a window); only a
+  press held 0.18 s pours.
+- **Finger speed in the seed flight** was timed by frames (accidental gusts on fast touch screens): touch-event time.
+- The flight's score card said "Perfect day!": it says "What a flight!" again.
+- The novice bot notices a missed threat after 3 s of seeds flying (a person sees them), and the gentle-mode test
+  compares averages: 14 tests, all 105 Days x 5 plays in bounds.
+
 **Not done / next (the owner's playtest decides):** the sound is accepted ("Sounds are fine"); next the rest of the playtest;
 the difficulty after real play; installing on a phone (only when asked); Google Play is out of scope.

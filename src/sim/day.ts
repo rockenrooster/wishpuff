@@ -79,14 +79,18 @@ export const TUNE = {
   handsDrain: 0.11, handsRegen: 0.22,
   jarStuffy: 4,         // seconds under the jar before she gets stuffy
   jarMax: 12,
-  catchR: 0.32,
-  shooR: 0.34,
+  catchR: 0.46,         // a drifting seed is a moving target: a fingertip's width round it
+  shooR: 0.4,
   pour: 22,             // water per second from the can
 };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 /** the top of her soil (POT.soil in sets.ts) */
 const POT_SOIL = 0.66;
+/** where the bee's flower stands and the sprinkler's garden tap is: on screen on a phone in portrait (they were at
+ *  1.9 and 2.0, past the right edge, where no one could tap them) */
+export const FLOWER_X = 1.25;
+export const TAP_X = -1.3;
 const smooth = (v: number) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
 
 export class Day {
@@ -257,7 +261,7 @@ export class Day {
     // critters
     for (const th of this.threats) {
       if (th.phase === 'done' || !this.shooable(th)) continue;
-      const r = th.kind === 'bird' ? 0.5 : th.kind === 'kitten' ? 0.7 : TUNE.shooR;
+      const r = th.kind === 'bird' ? 0.5 : th.kind === 'kitten' ? 0.7 : th.kind === 'grasshopper' ? 0.5 : TUNE.shooR;
       if (Math.hypot(th.x - x, th.y - y) < r || (th.kind === 'bird' && clap && Math.abs(th.x - x) < 1.2)) {
         this.shoo(th);
         this.airPuff(x, y, 0.5);
@@ -282,7 +286,7 @@ export class Day {
       for (const th of this.threats) if (th.kind === 'colddraft' && th.phase !== 'done') this.end(th);
       return 'door';
     }
-    if (this.sprinklerOn && Math.abs(x - 2.0) < 0.5 && y < 1) {
+    if (this.sprinklerOn && Math.abs(x - TAP_X) < 0.45 && y < 1.2) {
       this.sprinklerOn = false;
       this.emit({ type: 'sprinklerOff' });
       for (const th of this.threats) if (th.kind === 'sprinkler' && th.phase !== 'done') this.end(th);
@@ -303,7 +307,7 @@ export class Day {
       }
     }
     // the flower that calls the bee
-    if (Math.abs(x - 1.9) < 0.5 && y < 1.2) {
+    if (Math.abs(x - FLOWER_X) < 0.45 && y < 1.2) {
       for (const th of this.threats) if (th.kind === 'bee' && th.phase === 'act' && !th.saved) {
         th.saved = true;
         this.count('bee');
@@ -659,8 +663,10 @@ export class Day {
     for (const f of this.flyers) {
       if (!f.alive) continue;
       f.age += dt;
-      const lift = 0.22 + 0.1 * Math.sin(f.age * 2 + f.spin);
-      f.vx += (this.wind.x * 1.9 - f.vx) * 1.2 * dt + Math.sin(f.age * 3.1 + f.spin * 5) * 0.12 * dt;
+      const lift = 0.2 + 0.1 * Math.sin(f.age * 2 + f.spin);
+      // a parachute: it drifts with the wind but floats (at most 0.8 a second sideways), so a player has 2 to 5 s to catch it
+      const drift = Math.max(-0.8, Math.min(0.8, this.wind.x * 1.1));
+      f.vx += (drift - f.vx) * 1.6 * dt + Math.sin(f.age * 3.1 + f.spin * 5) * 0.25 * dt;
       f.vy += (lift - f.vy) * 1.5 * dt;
       f.vz += (this.wind.z * 1.5 - f.vz) * 1.2 * dt;
       f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
@@ -696,7 +702,7 @@ export class Day {
     const R = TUNE.haloR * 0.9;
     const f: Flyer = {
       i, x: this.head.x + dx * R, y: this.head.y + dy * R, z: this.head.z + dz * R,
-      vx: dx * 0.6 + this.windIn.x * 1.2, vy: dy * 0.4 + 0.3, vz: dz * 0.4,
+      vx: dx * 0.5 + this.windIn.x * 0.7, vy: dy * 0.4 + 0.3, vz: dz * 0.4,
       age: 0, life: 4.5 + this.r() * 2.5, alive: true, spin: this.r() * 6.28,
     };
     const slot = this.flyers.findIndex((g) => !g.alive);
@@ -991,7 +997,7 @@ export class Day {
       case 'bee': {
         // in bloom: a happy visit; on a puff: bumbles into the fluff until called to the flower
         const a = th.t * 2.2 + th.id;
-        if (th.saved) { th.x += (1.9 - th.x) * dt * 2; th.y += (0.9 - th.y) * dt * 2; if (th.t > 14) this.end(th); break; }
+        if (th.saved) { th.x += (FLOWER_X - th.x) * dt * 2; th.y += (0.9 - th.y) * dt * 2; if (th.t > 14) this.end(th); break; }
         th.x = H.x + Math.cos(a) * 1.0; th.y = H.y + 0.2 + Math.sin(a * 1.7) * 0.4;
         if (this.def.stage === 'bloom') {
           this.joy = clamp(this.joy + 2 * dt, 0, 100);
@@ -1086,7 +1092,7 @@ export class Day {
         // huddled (or flicked away mid-hop)
         const hop = Math.min(3, Math.floor(th.t / 0.9));
         const u = hop >= 3 ? 1 : (th.t % 0.9) / 0.9;
-        const x0 = 2.6 - hop * 0.6, x1 = 2.6 - Math.min(3, hop + 1) * 0.6;
+        const x0 = 1.6 - hop * 0.32, x1 = 1.6 - Math.min(3, hop + 1) * 0.32;
         th.x = this.potX + th.side * (x0 + (x1 - x0) * u);
         th.y = 0.05 + (hop >= 3 ? 0.62 : Math.sin(u * Math.PI) * 0.75 + u * 0.6 * (hop === 2 ? 1 : 0));
         if (hop < 3 && Math.floor((th.t - dt) / 0.9) !== hop) this.emit({ type: 'boingHop', id: th.id, side: th.side });

@@ -146,6 +146,10 @@ class App {
     this.governor.enabled = setting === 'auto' && !forced;
     this.stage = new Stage(this.renderer, tier);
     this.applySettings();
+    // the mic setting switched on before build 18: use the microphone at wishes only if Android already allows it
+    if (this.save.settings.mic && !this.save.flags.micOk) {
+      void navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => { if (p.state === 'granted') { this.save.flags.micOk = 1; this.persist(); } }).catch(() => {});
+    }
     // build 14: the Meadow's toys come from Dot's stall now; whoever already had the Meadow keeps every toy
     if (!this.save.flags.toysV1) {
       if (this.save.meadow.plants.length) for (const t of TOYS) if (t.price && !this.save.owned.toy.includes(t.id)) this.save.owned.toy.push(t.id);
@@ -171,7 +175,15 @@ class App {
     this.showTitle();
     this.raf = requestAnimationFrame((t) => this.frame(t));
     (window as unknown as { __game: App }).__game = this;
-    (window as unknown as { __wp: unknown }).__wp = { allDays, dayById };
+    // for checks over CDP (tools/touch.sh): the Days, and where a point of the scene is on the screen (CSS pixels)
+    (window as unknown as { __wp: unknown }).__wp = {
+      allDays, dayById,
+      screen: (x: number, y: number, z: number) => {
+        const v = new THREE.Vector3(x, y, z).project(this.stage.camera);
+        const r = this.canvas.getBoundingClientRect();
+        return [Math.round(r.left + ((v.x + 1) / 2) * r.width), Math.round(r.top + ((1 - v.y) / 2) * r.height)];
+      },
+    };
   }
 
   // ---- system ------------------------------------------------------------------------------------
@@ -200,7 +212,7 @@ class App {
   }
 
   sleep(): void {
-    if (this.play && !this.play.paused && this.screen === 'day') this.pauseMenu();
+    if (this.play && !this.play.paused && this.screen === 'day' && this.play.def.stage !== 'wish') this.pauseMenu();
     this.audio.suspend();
     this.persist();
   }
@@ -275,14 +287,14 @@ class App {
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture?.(e.pointerId);
       if (this.wishArmed) { this.wishArmed.y0 = e.clientY; return; }
-      if (this.screen === 'flight' && this.flight) { this.flight.pointerDown(e.pointerId, e.clientX, e.clientY); return; }
+      if (this.screen === 'flight' && this.flight) { this.flight.pointerDown(e.pointerId, e.clientX, e.clientY, e.timeStamp); return; }
       if (this.screen === 'meadow' && this.meadow) { this.meadow.pointerDown(e.pointerId, e.clientX, e.clientY); return; }
       if (this.screen === 'day' && this.play) this.play.pointerDown(e.pointerId, e.clientX, e.clientY);
       else if (this.screen === 'title') this.pokeTitle(e.clientX, e.clientY);
     });
     c.addEventListener('pointermove', (e) => {
       if (this.wishArmed) { if (this.wishArmed.y0 >= 0 && this.wishArmed.y0 - e.clientY > 90) this.blow(); return; }
-      if (this.screen === 'flight') { this.flight?.pointerMove(e.pointerId, e.clientX, e.clientY); return; }
+      if (this.screen === 'flight') { this.flight?.pointerMove(e.pointerId, e.clientX, e.clientY, e.timeStamp); return; }
       if (this.screen === 'meadow') { this.meadow?.pointerMove(e.pointerId, e.clientX, e.clientY); return; }
       if (this.screen === 'day') this.play?.pointerMove(e.pointerId, e.clientX, e.clientY, e.timeStamp);
     });
@@ -647,11 +659,59 @@ class App {
       this.wishCame = came;
       this.persist();
       if ('hat' in g) this.wear();
-      $('screen').innerHTML = `<div class="blowhint"><div class="arrow">${icon('next', 40)}</div><b>${this.save.settings.mic ? 'Blow into your phone, or swipe up!' : 'Swipe up to blow!'}</b></div>`;
+      $('screen').innerHTML = `<div class="blowzone"><div class="blowhint"><div class="arrow">${icon('next', 40)}</div><b>${this.save.settings.mic && this.save.flags.micOk ? 'Blow into your phone, or swipe up over her!' : 'Swipe up over her to blow!'}</b></div></div>`;
+      $('tray').style.visibility = 'hidden';
       this.wishArmed = { y0: -1 };
-      if (this.save.settings.mic) void this.listenForBlow();
+      this.armBlowZone();
+      if (this.save.settings.mic && this.save.flags.micOk) void this.listenForBlow();
     };
     this.on($('cards'), { w0: () => choose(0), w1: () => choose(1), w2: () => choose(2) });
+  }
+
+  /**
+   * The wish's swipe, caught by a layer over the whole screen (the owner on the 12R: "I can't get the wish mechanic to
+   * work at all": a swipe started on the tool tray went to the tools, one from the screen's bottom edge to Android's
+   * home gesture). Up 70 px anywhere, or a quick flick up; a tap says what to do.
+   */
+  private armBlowZone(): void {
+    const z = document.querySelector<HTMLElement>('.blowzone');
+    if (!z) return;
+    let y0 = -1, t0 = 0, id = -1;
+    z.addEventListener('pointerdown', (e) => {
+      id = e.pointerId; y0 = e.clientY; t0 = e.timeStamp;
+      try { z.setPointerCapture(e.pointerId); } catch { /* a pointer already gone */ }
+    });
+    z.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id || y0 < 0) return;
+      const dy = y0 - e.clientY;
+      if (dy > 70 || (dy > 35 && e.timeStamp - t0 < 250)) { y0 = -1; this.blow(); }
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      if (y0 >= 0 && Math.abs(y0 - e.clientY) < 12) this.toast('Put your finger on her and slide it up!');
+      y0 = -1; id = -1;
+    };
+    z.addEventListener('pointerup', end);
+    z.addEventListener('pointercancel', end);
+  }
+
+  /**
+   * Asked when the mic setting is switched on (Android's own question then, not in the middle of a wish, where its
+   * dialog covered the swipe); if the answer is no, the setting goes back off.
+   */
+  async askForMic(toggle?: HTMLElement): Promise<void> {
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+      st.getTracks().forEach((t) => t.stop());
+      this.save.flags.micOk = 1;
+      this.persist();
+    } catch {
+      this.save.settings.mic = false;
+      this.save.flags.micOk = 0;
+      this.persist();
+      toggle?.setAttribute('aria-checked', 'false');
+      this.toast('No microphone: you can always swipe up to blow');
+    }
   }
 
   /** The microphone (Settings, off by default): a breath on the mic is a burst of low rumbling noise. */
@@ -1020,13 +1080,14 @@ class App {
     this.audio.play(`sfx.end.${r.stars}`);
     this.audio.duck(-6, 0.2, 1.5, 1.5);
     const fluff = this.planted >= 0 ? `<div class="kept"><b>${this.planted}</b> seeds landed in the faraway meadow</div>${this.wishCame ? `<div class="gain">${icon('wish', 20)} Your wish came true: ${esc(this.wishCame)}!</div>` : ''}` : this.play?.day.n ? `<div class="kept"><b>${Math.round(r.kept * 100)}%</b> of her fluff kept</div>` : '';
+    const flown = this.planted >= 0;
     this.planted = -1;
     this.wishCame = '';
     $('cards').innerHTML = `
       <div class="scrim"></div>
       <div class="wp-card card end">
         <div class="dayn">${daily ? 'Daily Dew' : d.stage === 'wish' ? 'Wish Day' : `Day ${d.n}`} · ${esc(d.name)}</div>
-        <h2>${this.planted >= 0 ? (r.stars === 3 ? 'What a flight!' : r.stars === 2 ? 'A lovely flight!' : 'They made it!') : r.stars === 3 ? 'Perfect day!' : r.stars === 2 ? 'Lovely day!' : r.stars === 1 ? 'Good night, ' + esc(this.save.name) : `${esc(this.save.name)} is a little bald today`}</h2>
+        <h2>${flown ? (r.stars === 3 ? 'What a flight!' : r.stars === 2 ? 'A lovely flight!' : 'They made it!') : r.stars === 3 ? 'Perfect day!' : r.stars === 2 ? 'Lovely day!' : r.stars === 1 ? 'Good night, ' + esc(this.save.name) : `${esc(this.save.name)} is a little bald today`}</h2>
         <div class="bigstars">${[0, 1, 2].map((k) => `<i class="${k < r.stars ? 'on' : ''}" style="animation-delay:${0.3 + k * 0.35}s">${icon('star', 54)}</i>`).join('')}</div>
         ${fluff}
         ${d.tasks.length ? `<ul class="tasks">${d.tasks.map((t, k) => `<li class="${r.tasks[k] ? 'ok' : ''}">${icon(r.tasks[k] ? 'check' : 'close', 16)} ${esc(taskText(t, this.save.name))}</li>`).join('')}</ul>` : ''}
@@ -1280,7 +1341,7 @@ class App {
     $('cards').innerHTML = `
       <div class="scrim hit"></div>
       <div class="wp-card card decor">
-        <canvas id="decorC"></canvas>
+        <canvas id="decorC" class="hit"></canvas>
         <div class="frames">${FRAMES.map((f) => `<button class="fr hit ${f === frame ? 'on' : ''}" data-f="${f}" aria-label="${f} frame"><img src="${frameSwatch(f)}" alt=""></button>`).join('')}</div>
         <div class="stk">${STICKERS.map((k) => `<button class="st hit ${k === pick ? 'on' : ''}" data-k="${k}" aria-label="${k} sticker"><img src="${stickerCanvas(k, 64).toDataURL()}" alt=""></button>`).join('')}</div>
         <p class="hint">Pick a sticker, tap the photo. Drag a sticker to move it.</p>
@@ -1405,6 +1466,7 @@ class App {
       el.setAttribute('aria-checked', String(!!(s as unknown as Record<string, boolean>)[k]));
       this.applySettings();
       this.persist();
+      if (k === 'mic' && s.mic) void this.askForMic(el);
       this.audio.play((s as unknown as Record<string, boolean>)[k] ? 'ui.toggle.on' : 'ui.toggle.off');
     }));
     card.querySelectorAll<HTMLElement>('[data-tier]').forEach((el) => el.addEventListener('click', () => {

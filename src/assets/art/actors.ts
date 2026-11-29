@@ -398,6 +398,22 @@ function build(look: Look, kind: string): () => Actor {
       parts.body = part(look, b);
       break;
     }
+    case 'faucet': {
+      // the sprinkler's garden tap: a green standpipe, a red wheel to turn it off (its own part, it spins shut), a hose
+      const b = B();
+      const green = { color: 0x5fae6e, pat: PAT.metal, gloss: 0.6 };
+      b.add(new THREE.CylinderGeometry(0.045, 0.055, 0.5, 12), green, M.at(0, 0.25, 0));
+      b.add(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 10), green, M.at(0.07, 0.42, 0, 0, 0, Math.PI / 2));
+      b.add(new THREE.TorusGeometry(0.09, 0.022, 8, 20, Math.PI * 1.4), { color: 0x7cc84e, pat: PAT.gloss, gloss: 0.5 }, M.at(0.2, 0.3, 0.05, 0, 0, -0.6));
+      b.add(sph(0.05, 10, 8), { color: 0x4a8a5a, pat: PAT.metal }, M.at(0, 0.02, 0, 0, 0, 0, 1.6, 0.4, 1.6));
+      parts.body = part(look, b, true);
+      const w = B();
+      w.add(new THREE.TorusGeometry(0.07, 0.016, 6, 18), { color: 0xe8443a, pat: PAT.gloss, gloss: 0.7 }, M.at(0, 0, 0));
+      for (let k = 0; k < 3; k++) w.add(new THREE.CylinderGeometry(0.01, 0.01, 0.14, 5), { color: 0xe8443a }, M.at(0, 0, 0, 0, 0, (k / 3) * Math.PI));
+      parts.wheel = part(look, w);
+      parts.wheel.position.set(0, 0.56, 0.02);
+      break;
+    }
     case 'flower': {
       // the bee's flower (World 2): a little clover pot at the right
       const b = B();

@@ -3,7 +3,7 @@
  * critters, needs) after a reaction time, with mistakes. "careful" is a good player; "novice" a slow, sloppy one.
  * tools/daycheck.ts runs both over every Day; the tests hold the results to the star bounds.
  */
-import { Day, type DayDef, type Threat } from './day.ts';
+import { Day, FLOWER_X, TAP_X, type DayDef, type Threat } from './day.ts';
 import { rng } from './rng.ts';
 
 export type Policy = 'careful' | 'novice';
@@ -49,7 +49,8 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
       if (!seen.has(th.id)) seen.set(th.id, now);
       if (now - seen.get(th.id)! < react * (0.8 + 0.6 * ((th.id * 0.618) % 1))) continue;
       if (!seen.has(-th.id)) { seen.set(-th.id, 1); if (r() < (careful ? 0.03 : 0.2)) ignores.add(th.id); }
-      if (ignores.has(th.id)) continue;
+      // a missed telegraph is noticed once it has been blowing seeds off a while (a person sees them fly)
+      if (ignores.has(th.id)) { if (th.phase === 'act' && th.t > 3) ignores.delete(th.id); else continue; }
       if (handled.has(th.id) && th.kind !== 'aphids' && th.kind !== 'ants' && th.kind !== 'bird' && th.kind !== 'fly' && th.kind !== 'moths' && th.kind !== 'bee' && th.kind !== 'grasshopper') continue;
       act(th);
     }
@@ -134,7 +135,7 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
         break;
       case 'rain': case 'downpour': case 'hail': case 'drips': case 'sprinkler': case 'acorn':
         if (th.kind === 'acorn' && th.phase === 'warn' && th.t > 0.3) { handled.add(th.id); day.tap(th.x, day.head.y + 1.2); break; }
-        if (th.kind === 'sprinkler' && th.phase === 'act' && careful) { handled.add(th.id); day.tap(2.0, 0.3); break; }
+        if (th.kind === 'sprinkler' && th.phase === 'act' && careful) { handled.add(th.id); day.tap(TAP_X, 0.3); break; }
         if (th.phase === 'act' || th.t > th.warn - 0.6) {
           handled.add(th.id);
           if (has('umbrella')) { if (!day.umbrella.on) day.toggleUmbrella(); umbrellaUntil = Math.max(umbrellaUntil, day.t + th.dur + 1); }
@@ -163,7 +164,7 @@ export function playDay(def: DayDef, policy: Policy, seed = 1): BotResult {
         if (th.phase === 'act' && Math.abs(th.x - day.potX) > 0.8 && r() < 0.05) day.tap(th.x, th.y);
         break;
       case 'bee':
-        if (th.phase === 'act' && !th.saved && def.stage !== 'bloom' && r() < 0.03) day.tap(1.9, 0.6);
+        if (th.phase === 'act' && !th.saved && def.stage !== 'bloom' && r() < 0.03) day.tap(FLOWER_X, 0.6);
         break;
       case 'butterfly':
         // the photo task: a careful player takes it while the butterfly sits on her head

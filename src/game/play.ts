@@ -9,7 +9,7 @@ import { STAGE } from '../assets/art/puff.ts';
 import { POT, glassMaterial } from '../assets/art/sets.ts';
 import { SHAPE, createVfx, type Vfx } from '../assets/art/vfx.ts';
 import { lathe } from '../assets/art/kit.ts';
-import { Day, type DayDef, type SimEvent, type Threat, type ToolId } from '../sim/day.ts';
+import { Day, FLOWER_X, TAP_X, type DayDef, type SimEvent, type Threat, type ToolId } from '../sim/day.ts';
 import { stormEvents } from '../sim/days.ts';
 import type { AudioEngine, Haptics } from './audio.ts';
 import { Hud, INSTANT } from './hud.ts';
@@ -98,7 +98,7 @@ export class Play {
     this.jar.renderOrder = 7;
     this.jar.visible = false;
     stage.scene.add(this.jar);
-    for (const k of ['mittenA', 'mittenB', 'can', 'leafshield', 'umbrella', 'hat', 'scarf', 'lantern', 'tissue', 'dot', 'flower']) {
+    for (const k of ['mittenA', 'mittenB', 'can', 'leafshield', 'umbrella', 'hat', 'scarf', 'lantern', 'tissue', 'dot', 'flower', 'faucet']) {
       const kind = k.startsWith('mitten') ? 'mitten' : k === 'dot' ? 'ladybug' : k;
       const a = makeActor(stage.look, kind);
       stage.scene.add(a.group);
@@ -252,7 +252,7 @@ export class Play {
     this.pointer = null;
     if (this.pouring) { this.pouring = false; this.day.pour(null); }
     if (p.cupping) { this.day.cup(0); return; }
-    if (!p.moved && this.time - p.t0 < 0.35 && !p.pot && (this.tool === 'hand' || this.tool === 'shield')) {
+    if (!p.moved && this.time - p.t0 < (this.tool === 'water' ? 0.18 : 0.35) && !p.pot && (this.tool === 'hand' || this.tool === 'shield' || this.tool === 'water')) {
       const r = this.day.tap(p.wx, p.wy);
       if (r === 'air') this.vfx.emit('tooFast', this.v3.set(p.wx, p.wy, 0.3));
     }
@@ -283,7 +283,7 @@ export class Play {
       this.acc = Math.min(this.acc + dt, 0.25);
       while (this.acc >= STEP) {
         this.acc -= STEP;
-        if (this.pouring) {
+        if (this.pouring && this.pointer && this.time - this.pointer.t0 > 0.18) {
           const tip = this.spout();
           d.pour({ x: tip.x, y: tip.y });
         }
@@ -469,7 +469,7 @@ export class Play {
       case 'windowClose': this.stage.set && (this.stage.set.open[e.i!] = 0); this.sound('sfx.window.close', { pan: e.i ? 0.6 : -0.6 }); this.haptics.pulse(12); break;
       case 'doorOpen': this.stage.set && (this.stage.set.open[0] = 1); this.sound('sfx.window.open'); break;
       case 'doorClose': this.stage.set && (this.stage.set.open[0] = 0); this.sound('sfx.window.close'); break;
-      case 'sprinklerOff': this.sound('sfx.tap'); break;
+      case 'sprinklerOff': this.sound('sfx.tap'); this.faucetSpin = 0.8; break;
       case 'boingHop': this.sound('sfx.grasshopper.boing', { pan: (e.side ?? 0) * 0.6, gain: 0.8 }); break;
       case 'boing': this.sound('sfx.bonk'); this.sound('vox.ouch', { delay: 0.05 }); this.vfx.emit('bonk', at(d.head.x + (e.side ?? 0) * 0.6, d.head.y - 0.3)); this.shake(0.12); this.haptics.pulse([20, 30]); st.anim.play('startle'); break;
       case 'wormUp':
@@ -545,6 +545,8 @@ export class Play {
   }
 
   private metWorm = false;
+  /** the garden tap's wheel turning shut */
+  private faucetSpin = 0;
   private tutDone = false;
   private tutPot = 0;
   private batted = false;
@@ -700,7 +702,14 @@ export class Play {
     P.tissue.group.position.set(head.x + 0.05, head.y - head.r * 0.35, head.z + head.r * 1.1 + 0.05);
     // the bee's flower (World 2+)
     P.flower.group.visible = this.def.events.some((e) => e.kind === 'bee') && this.def.stage === 'puff';
-    P.flower.group.position.set(1.9, 0, 0.35);
+    P.flower.group.position.set(FLOWER_X, 0, 0.35);
+    // the sprinkler's garden tap: there while it sprays, glowing to say "turn me off"
+    const spraying = d.threats.some((t) => t.kind === 'sprinkler' && t.phase !== 'done');
+    P.faucet.group.visible = spraying || this.def.events.some((e) => e.kind === 'sprinkler');
+    P.faucet.group.position.set(TAP_X, 0, 0.45);
+    if (P.faucet.parts.wheel) P.faucet.parts.wheel.rotation.z += dt * (spraying ? 0 : 6) * (this.faucetSpin > 0 ? 1 : 0);
+    this.faucetSpin = Math.max(0, this.faucetSpin - dt);
+    if (spraying && d.sprinklerOn && Math.random() < dt * 3) this.vfx.put(SHAPE.ring, TAP_X, 0.55, 0.5, 0, 0, 0, 0.8, 0x7ec4ff, 1.4, 0.35);
     // Dot flies to the aphid she was sent for, munches it, and flies home
     const dot = this.dot;
     const da = P.dot;
@@ -862,7 +871,7 @@ export class Play {
       case 'grasshopper': {
         // sits chirping at the side, then three big hops to her pot (back legs kick on each)
         const sitting = th.phase === 'warn';
-        g.position.set(sitting ? d.potX + th.side * 2.9 : th.x, sitting ? 0.02 + Math.abs(Math.sin(time * 18)) * 0.01 : th.y, 0.55);
+        g.position.set(sitting ? d.potX + th.side * 1.6 : th.x, sitting ? 0.02 + Math.abs(Math.sin(time * 18)) * 0.01 : th.y, 0.55);
         const u = (Math.max(0, th.t) % 0.9) / 0.9;
         const flying = th.phase === 'act' && th.t < 2.7;
         g.rotation.set(flying ? -0.5 + u : 0, -th.side * 1.1, 0);

@@ -38,7 +38,7 @@ export class Flight {
   private clouds: THREE.Mesh[] = [];
   private group = new THREE.Group();
   private r: () => number;
-  private pointer: { id: number; x: number; lx: number; lt: number } | null = null;
+  private pointer: { id: number; x: number; lx: number; lt: number; v: number } | null = null;
   private ray = new THREE.Raycaster();
   private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private v3 = new THREE.Vector3();
@@ -138,18 +138,21 @@ export class Flight {
     this.ray.ray.intersectPlane(this.plane, this.v3);
     return this.v3.x;
   }
-  pointerDown(id: number, sx: number, sy: number): void {
+  pointerDown(id: number, sx: number, sy: number, stamp = performance.now()): void {
     const x = this.toWorldX(sx, sy);
-    this.pointer = { id, x, lx: x, lt: this.time };
+    this.pointer = { id, x, lx: x, lt: stamp / 1000, v: 0 };
     this.target = x;
   }
-  pointerMove(id: number, sx: number, sy: number): void {
+  /** `stamp`: the event's own time in ms (a touch screen sends moves faster than frames: timing by frames made gusts) */
+  pointerMove(id: number, sx: number, sy: number, stamp = performance.now()): void {
     const p = this.pointer;
     if (!p || p.id !== id) return;
     const x = this.toWorldX(sx, sy);
-    const v = (x - p.lx) / Math.max(1 / 120, this.time - p.lt);
-    if (Math.abs(v) > 9) this.gust(Math.sign(v));
-    p.lx = x; p.lt = this.time; p.x = x;
+    const ts = stamp / 1000;
+    const dt = Math.min(0.1, Math.max(0.004, ts - p.lt));
+    p.v += ((x - p.lx) / dt - p.v) * (1 - Math.exp(-dt / 0.05));
+    if (Math.abs(p.v) > 9) this.gust(Math.sign(p.v));
+    p.lx = x; p.lt = ts; p.x = x;
     this.target = x;
   }
   pointerUp(id: number): void {

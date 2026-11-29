@@ -249,5 +249,20 @@ game's functions or dispatched events from JS, which skipped what a finger meets
   button pinned at the bottom (Help's "Got it" was off the screen until scrolled).
 - **A small phone** (360 x 640, the emulator's display changed and reset): every screen fits.
 
+**Build 20 (the owner: "I cannot block a kitten no matter how hard I try", "it comes up through the wood table",
+"the paw disconnects from the cat"):**
+- **Mochi stands in front of the sill** (she was drawn inside the board): she comes up from below the tray until her
+  chin rests on the front edge, a paw goes onto the edge, and the swat reaches out on her arm (one cream piece from her
+  shoulder to the paw, stretched every frame) to Puff's fluff, or pats the mitten when the hands are up. She has a
+  chest and a white bib now.
+- **Blocking her**: hands (or the shield, or the jar) up on her side at any moment once she is up, and she pats them
+  instead (only hands up at the very frame of the swat counted, so letting go a moment early failed); hands put up
+  during the paw's 0.2 s reach still stop it. A finger held anywhere on her side cups Puff, down to the sill and Mochi
+  herself (it had to be within 1.6 of Puff's head height: a finger on Mochi did nothing); one put down away from Puff's
+  fluff may wobble; sliding to Puff's other side moves the hands. **A tap on Mochi's face boops her nose**: she ducks
+  away. Day 9's tip says both.
+- 4 new real-touch checks (73): no hands (her swat lands), a finger held on her, hands up beside Puff a moment, a boop.
+- Critters' shadow casters leave with them (the shadow pass's list grew all session).
+
 **Not done / next (the owner's playtest decides):** the sound is accepted ("Sounds are fine"); next the rest of the playtest;
 the difficulty after real play; installing on a phone (only when asked); Google Play is out of scope.

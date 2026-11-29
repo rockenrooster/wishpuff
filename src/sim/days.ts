@@ -42,7 +42,7 @@ const W1: Spec[] = [
     tasks: [T('keep', 80)], tip: 'Press and hold beside her to cup her in your hands on that side.' },
   { name: 'Mochi Wakes Up', story: 'Mochi the kitten thinks Puff is a toy.', stage: 'puff', seconds: 90,
     tools: ['water', 'food'], events: [E(18, 'kitten', { side: -1 }), E(40, 'kitten', { side: 1 }), E(58, 'gust', { side: -1, power: 0.8 }), E(74, 'kitten', { side: -1 })],
-    tasks: [T('keep', 80)], tip: 'When two ears peek over the sill, cup her on that side.' },
+    tasks: [T('keep', 80)], tip: 'When Mochi peeks over the sill, hold a finger on that side to cup Puff, or boop Mochi on the nose.' },
   { name: 'Pepper and Dust', story: 'Someone is cooking with pepper. Ah... ah...', stage: 'puff', seconds: 95,
     tools: ['water', 'food', 'tissue'], events: [E(14, 'sneeze'), E(32, 'sneeze'), E(44, 'fly', { side: 1 }), E(60, 'sneeze'), E(80, 'sneeze')],
     tasks: [T('tissue', 3)], tip: 'When she goes "ah... ah...", tap the tissue just before the sneeze.' },

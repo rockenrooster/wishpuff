@@ -190,7 +190,14 @@ function build(look: Look, kind: string): () => Actor {
         b.add(sph(0.06, 10, 8), { color: 0xffb0c0 }, M.at(s * 0.27, -0.1, 0.32));
       }
       b.add(sph(0.035, 10, 8), { color: 0xff8fa8, pat: PAT.gloss, gloss: 0.6 }, M.at(0, -0.06, 0.42));
+      // her chest and tummy under the head (she stands up against the front of the sill), a white bib
+      b.add(sph(0.34, 22, 16), cream, M.at(0, -0.62, -0.06, 0, 0, 0, 1, 1.35, 0.8));
+      b.add(sph(0.2, 16, 12), { color: 0xffffff, pat: PAT.fabric }, M.at(0, -0.5, 0.17, 0, 0, 0, 1, 1.25, 0.45));
       parts.body = part(look, b, true);
+      // her arm: a unit-long tube from the shoulder (y 0 to 1), stretched to the paw each frame
+      const arm = B();
+      arm.add(new THREE.CylinderGeometry(0.075, 0.1, 1, 14), cream, M.at(0, 0.5, 0));
+      parts.arm = part(look, arm, true);
       const p = B();
       p.add(sph(0.15, 18, 14), cream, M.at(0, 0, 0, 0, 0, 0, 1, 0.8, 1.1));
       for (let i = 0; i < 3; i++) p.add(sph(0.032, 10, 8), { color: 0xffb0c0 }, M.at(-0.07 + i * 0.07, -0.07, 0.11));
@@ -438,7 +445,7 @@ function build(look: Look, kind: string): () => Actor {
       const c = new THREE.Mesh(m.geometry, m.material);
       c.position.copy(m.position);
       c.frustumCulled = false;
-      if (look.fx.shadows && (k === 'body' || k === 'paw')) look.addCaster(c, depthMaterial());
+      if (look.fx.shadows && (k === 'body' || k === 'paw' || k === 'arm')) look.addCaster(c, depthMaterial());
       group.add(c);
       p[k] = c;
     }

@@ -352,6 +352,17 @@ export class Day {
     return ok;
   }
 
+  /** A tap on Mochi herself (a boop on the nose) before her paw lands: she ducks back down. */
+  boop(id: number): boolean {
+    const th = this.threats.find((t) => t.id === id);
+    if (!th || th.kind !== 'kitten' || th.phase === 'done' || th.landed) return false;
+    th.saved = true;
+    this.count('boop');
+    this.emit({ type: 'boop', id, kind: 'kitten', side: th.side });
+    this.end(th);
+    return true;
+  }
+
   /** Cup her in two hands on one side (-1, 1), or 0 to let go. */
   cup(side: number): void {
     if (side !== 0 && this.hands.stamina < 0.12) return;
@@ -856,7 +867,10 @@ export class Day {
     const shielded = (side: number) => this.hands.side === side || this.shield.side === side || this.jar.on;
     if (th.phase === 'warn') {
       if (th.t === dt || th.t - dt <= 0) this.onWarn(th);
-      if (th.t >= th.warn) { th.phase = 'act'; th.t = 0; this.onAct(th); }
+      // Mochi up at the sill: hands (or the shield, or the jar) on her side at any moment once she is up, and she pats
+      // them instead of Puff, at once (owner, 2026-11-29: only hands up at the very frame of the swat counted)
+      if (th.kind === 'kitten' && th.t > 0.3 && shielded(th.side)) th.saved = true;
+      if (th.t >= th.warn || (th.kind === 'kitten' && th.saved && th.t > 0.7)) { th.phase = 'act'; th.t = 0; this.onAct(th); }
       return;
     }
     // act
@@ -1029,8 +1043,10 @@ export class Day {
         break;
       }
       case 'kitten': case 'ball':
-        if (th.t < dt * 1.5) {
-          if (th.saved || shielded(th.side) || covered) this.emit({ type: 'blocked', kind: th.kind, side: th.side });
+        // the swat lands as the paw arrives (0.2 s in for Mochi's reach): hands put up by then still stop it
+        if (!th.landed && th.t >= (th.kind === 'kitten' ? 0.2 : 0)) {
+          th.landed = true;
+          if (th.saved || shielded(th.side) || covered) { th.saved = true; this.count('blocked'); this.emit({ type: 'blocked', kind: th.kind, side: th.side }); }
           else {
             this.shake = Math.max(this.shake, 0.4);
             this.fright = Math.min(1, this.fright + 0.5);

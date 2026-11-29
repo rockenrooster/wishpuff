@@ -127,6 +127,37 @@ const TESTS: Record<string, () => void> = {
     wait(0.2);
     check('cup her: hold beside her', (D('d.hands.stamina') as number) < 0.97 && D('d.lost') === 0, `stamina ${(D('d.hands.stamina') as number).toFixed(2)}, lost ${D('d.lost')}`);
   },
+  kitten() {
+    // Mochi on her right: no hands (her swat lands), a finger held on Mochi herself, hands up beside Puff a moment
+    // (let go before the swat), a tap on her nose
+    const K = { events: [{ t: 0.3, kind: 'kitten', side: 1 }], tasks: [] };
+    const up = () => until('d.threats.some(function(t){ return t.kind === "kitten" && t.phase === "warn" && t.t > 0.55; })', 6);
+    /** where Mochi's face is on the screen (one call: she is only up for a second or so) */
+    const mochi = (dy: number, dz: number) => D(`(function(){ var a = Array.from(p.actors.values()).find(function(a){ return a.kind === "kitten"; }); if (!a) return null; var g = a.group.position; return __wp.screen(g.x, g.y + ${dy}, g.z + ${dz}); })()`) as [number, number] | null;
+    const safe = (k: string) => (D(`d.counts.${k} || 0`) as number) >= 1 && D('d.lost') === 0;
+    day('1-09', K, 0.3);
+    wait(3.4);
+    check('Mochi: no hands, her swat lands', (D('d.lost') as number) > 0, `lost ${D('d.lost')}`);
+    day('1-09', K, 0.3);
+    up();
+    let m = mochi(0, 0);
+    if (m) touch('hold', m[0], m[1], 2200);
+    wait(0.8);
+    check('Mochi: a finger held on her blocks her', !!m && safe('blocked'), `lost ${D('d.lost')}`);
+    day('1-09', K, 0.3);
+    up();
+    const [hx, hy, hz] = head();
+    const [bx, by] = screen(hx + 0.95, hy - 0.1, hz + 0.3);
+    touch('hold', bx, by, 500);
+    wait(2.5);
+    check('Mochi: hands up beside Puff a moment, let go before the swat: blocked', safe('blocked'), `lost ${D('d.lost')}`);
+    day('1-09', K, 0.3);
+    up();
+    m = mochi(0.05, 0.35);
+    if (m) touch('tap', m[0], m[1]);
+    wait(2.5);
+    check('Mochi: boop her nose', !!m && safe('boop'), `lost ${D('d.lost')}`);
+  },
   tissue() {
     day('1-10', { events: [{ t: 0.5, kind: 'sneeze' }], tasks: [] }, 0.5);
     until('d.threats.some(function(t){ return t.kind === "sneeze" && t.phase === "warn" && t.t > 1.0; })', 6);

@@ -9,13 +9,17 @@ import { STAGE } from '../assets/art/puff.ts';
 import { POT, glassMaterial } from '../assets/art/sets.ts';
 import { SHAPE, createVfx, type Vfx } from '../assets/art/vfx.ts';
 import { lathe } from '../assets/art/kit.ts';
-import { Day, FLOWER_X, TAP_X, type DayDef, type SimEvent, type Threat, type ToolId } from '../sim/day.ts';
+import { Day, FLOWER_X, TAP_X, TUNE, type DayDef, type SimEvent, type Threat, type ToolId } from '../sim/day.ts';
 import { stormEvents } from '../sim/days.ts';
 import type { AudioEngine, Haptics } from './audio.ts';
 import { Hud, INSTANT } from './hud.ts';
 import type { Stage } from './stage.ts';
 
 const STEP = 1 / 60;
+/** Mochi stands in front of the sill's front edge (z 1.55), not in the wood */
+const KITTEN_Z = 1.95;
+const KP = new THREE.Vector3(), KT = new THREE.Vector3(), KS = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
+const s01 = (v: number) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
 
 export interface PlayResult { stars: number; kept: number; needs: number; tasks: boolean[]; wishes: number; caught: number }
 
@@ -49,7 +53,7 @@ export class Play {
   private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private v3 = new THREE.Vector3();
   private v2 = new THREE.Vector2();
-  private pointer: { id: number; sx: number; sy: number; wx: number; wy: number; x0: number; y0: number; t0: number; moved: boolean; lx: number; ly: number; lt: number; lts: number; speed: number; pot: boolean; cupping: boolean } | null = null;
+  private pointer: { id: number; sx: number; sy: number; wx: number; wy: number; x0: number; y0: number; t0: number; moved: boolean; lx: number; ly: number; lt: number; lts: number; speed: number; pot: boolean; cupping: boolean; ax: number; ay: number } | null = null;
   /** when the last 'too quick' hint showed (game time) */
   private quickAt = -99;
   private canAt = new THREE.Vector3(1.6, 1.2, 0.4);
@@ -223,7 +227,7 @@ export class Play {
     const w = this.toWorld(sx, sy);
     const now = this.time;
     const onPot = this.def.beam && w.y < 1.0 && Math.abs(w.x - this.day.potX) < 0.65;
-    this.pointer = { id, sx, sy, wx: w.x, wy: w.y, x0: sx, y0: sy, t0: now, moved: false, lx: w.x, ly: w.y, lt: now, lts: performance.now() / 1000, speed: 0, pot: !!onPot, cupping: false };
+    this.pointer = { id, sx, sy, wx: w.x, wy: w.y, x0: sx, y0: sy, t0: now, moved: false, lx: w.x, ly: w.y, lt: now, lts: performance.now() / 1000, speed: 0, pot: !!onPot, cupping: false, ax: w.x, ay: w.y };
     if (this.tool === 'water') this.pouring = true;
     if (this.tool === 'shield') this.day.placeShield(w.x < this.day.head.x ? -1 : 1);
   }
@@ -253,9 +257,28 @@ export class Play {
     if (this.pouring) { this.pouring = false; this.day.pour(null); }
     if (p.cupping) { this.day.cup(0); return; }
     if (!p.moved && this.time - p.t0 < (this.tool === 'water' ? 0.18 : 0.35) && !p.pot && (this.tool === 'hand' || this.tool === 'shield' || this.tool === 'water')) {
+      if (this.boopAt(p.sx, p.sy)) return;
       const r = this.day.tap(p.wx, p.wy);
       if (r === 'air') this.vfx.emit('tooFast', this.v3.set(p.wx, p.wy, 0.3));
     }
+  }
+
+  /** a critter off the stage, its shadow casters too (they piled up in the shadow pass's list) */
+  private dropActor(a: Actor): void {
+    this.stage.scene.remove(a.group);
+    for (const c of a.group.children) this.stage.look.removeCaster(c);
+  }
+
+  /** a tap on Mochi's face boops her nose: she ducks away */
+  private boopAt(sx: number, sy: number): boolean {
+    for (const th of this.day.threats) {
+      if (th.kind !== 'kitten' || th.phase === 'done' || th.landed) continue;
+      const a = this.actors.get(th.id);
+      if (!a || !a.group.visible) continue;
+      const [kx, ky] = this.screenAt(a.group.position.x, a.group.position.y, a.group.position.z);
+      if (Math.hypot(sx - kx, sy - ky) < 75) return this.day.boop(th.id);
+    }
+    return false;
   }
 
   // ---- the frame -----------------------------------------------------------------------------------
@@ -265,14 +288,16 @@ export class Play {
     const d = this.day;
     const st = this.stage;
     this.tutorial();
-    // the hand held still beside her: cup her on that side
+    // a finger held beside her (anywhere on that side, down to the sill and Mochi there; one put down away from her
+    // fluff may wobble): cup her on that side; slid over to her other side, the hands follow
     const p = this.pointer;
-    if (p && this.tool === 'hand' && !p.pot && !p.cupping && !p.moved && this.time - p.t0 > 0.16) {
+    if (p && this.tool === 'hand' && !p.pot && this.time - p.t0 > 0.16) {
       const dx = p.wx - d.head.x;
-      if (Math.abs(dx) > 0.45 && Math.abs(p.wy - d.head.y) < 1.6) {
+      const away = Math.hypot(p.ax - d.head.x, p.ay - d.head.y) > TUNE.haloR * 1.2 && Math.hypot(dx, p.wy - d.head.y) > TUNE.haloR * 1.1;
+      if (!p.cupping && (!p.moved || away) && Math.abs(dx) > 0.45 && p.wy < d.head.y + 1.6) {
         p.cupping = true;
         d.cup(dx < 0 ? -1 : 1);
-      }
+      } else if (p.cupping && d.hands.side && Math.abs(dx) > 0.45 && (dx < 0 ? -1 : 1) !== d.hands.side) d.cup(dx < 0 ? -1 : 1);
     }
     if (p?.cupping && d.hands.side === 0) p.cupping = false;
     if (p && this.tool === 'water') {
@@ -487,6 +512,14 @@ export class Play {
       case 'peck': this.sound('sfx.bird.peck'); st.anim.play('startle'); break;
       case 'beeCalled': this.sound('vox.ooh'); break;
       case 'swat': this.sound(e.kind === 'kitten' ? 'sfx.swat' : 'sfx.bonk'); this.vfx.emit('bonk', at(d.head.x + (e.side ?? 0) * 0.6, d.head.y)); this.shake(0.15); this.haptics.pulse([20, 30, 40]); st.anim.play('startle'); break;
+      case 'boop': {
+        this.sound('vox.kitten.mew', { semi: 4, pan: (e.side ?? 0) * 0.6 });
+        this.sound('sfx.blocked', { gain: 0.6 });
+        const a = this.actors.get(e.id!);
+        if (a) this.vfx.emit('stars', at(a.group.position.x, a.group.position.y + 0.2, a.group.position.z + 0.3), { scale: 0.45 });
+        this.haptics.pulse(12);
+        break;
+      }
       case 'blocked': this.sound('sfx.blocked'); this.vfx.emit('stars', at(d.head.x + (e.side ?? 0) * 0.9, d.head.y), { scale: 0.5 }); break;
       case 'thump': this.sound('sfx.thump'); this.shake(0.15); this.haptics.pulse(40); st.anim.play('startle'); break;
       case 'batted': this.batted = true; this.sound('sfx.flick'); this.vfx.emit('stars', at(e.x, e.y, 0.3), { scale: 0.4 }); break;
@@ -773,7 +806,7 @@ export class Play {
     }
     for (const [id, a] of this.actors) {
       if (!seen.has(id) || ((a as Actor & { gone?: boolean }).gone)) {
-        this.stage.scene.remove(a.group);
+        this.dropActor(a);
         this.actors.delete(id);
       }
     }
@@ -837,15 +870,43 @@ export class Play {
         break;
       }
       case 'kitten': {
-        // Mochi peeks over the edge of the sill on her side, then swats
-        const x = d.potX + th.side * 1.38;
-        const peek = th.phase === 'warn' ? Math.min(1, th.t / 0.6) : th.phase === 'act' ? 1 : 0;
-        g.position.set(x, -0.35 + peek * 0.55 + Math.sin(time * 5) * 0.02, 0.9);
-        g.rotation.set(0, -th.side * 0.5, Math.sin(time * 3) * 0.08);
+        // Mochi stands up in front of the sill (owner, 2026-11-29: not up through the wood): her head comes up over its
+        // front edge and a paw goes onto the edge; the swat reaches out on her arm, one piece from shoulder to paw, to
+        // Puff's fluff, or pats the mittens (the shield, the jar) when they are up on her side
+        const s = th.side;
+        const x = d.potX + s * 1.0;
+        const warn = th.phase === 'warn';
+        const rise = warn ? Math.min(1, th.t / 0.5) : 1;
+        const swat = th.phase === 'act' ? (th.t < 0.2 ? s01(th.t / 0.2) : 1 - s01((th.t - 0.35) / 0.45)) : 0;
+        // up from below the tray until her chin rests on the edge as the camera sees it (y 0.62 at z 1.95)
+        let y = -1.3 + (1 - (1 - rise) ** 3) * 1.92 + Math.sin(time * 5) * 0.02 + swat * 0.2;
+        if (th.phase === 'done') y -= th.t * 2.4;
+        g.position.set(x, y, KITTEN_Z);
+        g.rotation.set(0, -s * 0.5, Math.sin(time * 3) * 0.08);
         g.scale.setScalar(0.9);
-        const swat = th.phase === 'act' ? Math.sin(Math.min(1, th.t / 0.35) * Math.PI) : th.phase === 'warn' && th.t > th.warn - 0.5 ? (th.t - (th.warn - 0.5)) * 0.3 : 0;
-        a.parts.paw.position.set(-th.side * (0.25 + swat * 0.55), 0.15 + swat * 0.9, 0.2 + swat * 0.2);
-        if (th.phase === 'done') g.position.y -= th.t * 1.5;
+        g.updateMatrixWorld();
+        // the paw: up onto the edge, a wiggle before the swat, then out (in an arc) to her fluff or the mitten
+        const onEdge = warn ? s01((th.t - 0.25) / 0.35) : th.phase === 'act' ? 1 : Math.max(0, 1 - th.t * 4);
+        const wiggle = warn && th.t > th.warn - 0.5 ? Math.abs(Math.sin((th.t - (th.warn - 0.5)) * 14)) * 0.08 : 0;
+        KP.set(x - s * (0.3 + 0.15 * onEdge), y - 0.3 + (0.08 - (y - 0.3)) * onEdge + wiggle, KITTEN_Z + 0.15 + (1.45 - KITTEN_Z - 0.15) * onEdge);
+        if (swat > 0) {
+          const block = th.saved || (!th.landed && (d.hands.side === s || d.shield.side === s || d.jar.on));
+          if (block) KT.set(head.x + s * 1.08, head.y - 0.45, 0.4);
+          else KT.set(head.x + s * 0.45, head.y - 0.3, head.z + 0.35);
+          KP.lerp(KT, swat);
+          KP.y += Math.sin(swat * Math.PI) * 0.25;
+        }
+        const paw = a.parts.paw, arm = a.parts.arm;
+        g.worldToLocal(KP);
+        paw.position.copy(KP);
+        paw.rotation.set(-swat * 1.1, 0, 0);
+        // the arm from her shoulder to the paw
+        KS.set(-s * 0.18, -0.42, 0.08);
+        KT.subVectors(KP, KS);
+        const len = Math.max(0.05, KT.length());
+        arm.position.copy(KS);
+        arm.quaternion.setFromUnitVectors(UPV, KT.multiplyScalar(1 / len));
+        arm.scale.set(1, len, 1);
         if (th.phase === 'done' && th.t > 0.8) a.gone = true;
         break;
       }
@@ -993,7 +1054,7 @@ export class Play {
     const st = this.stage;
     st.scene.remove(this.vfx.object3d);
     this.vfx.dispose();
-    for (const a of this.actors.values()) st.scene.remove(a.group);
+    for (const a of this.actors.values()) this.dropActor(a);
     for (const a of Object.values(this.props)) st.scene.remove(a.group);
     st.scene.remove(this.jar);
     this.jar.geometry.dispose();

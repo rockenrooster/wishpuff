@@ -309,7 +309,11 @@ class App {
 
   showUpdate(): void {
     const el = document.getElementById('upd');
-    if (el) el.innerHTML = this.updateButton();
+    if (!el) return;
+    // drawn after the title bound its buttons (the check answers later): bind its own tap, or it was dead until the
+    // title was drawn again
+    el.innerHTML = this.updateButton();
+    this.on(el, { update: () => this.update() });
   }
 
   // ---- input -------------------------------------------------------------------------------------

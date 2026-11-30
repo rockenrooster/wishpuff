@@ -59,8 +59,8 @@ key cannot update an installed copy.
 
 ## The updater
 
-RAVEFORM's in-app updater (`ApkUpdater.java`, `ApkInstallReceiver.java`), reached from the web app through a Capacitor
-plugin (`UpdaterPlugin.java`, registered in `MainActivity`).
+RAVEFORM's in-app updater (`ApkUpdater.java`), reached from the web app through a Capacitor plugin (`UpdaterPlugin.java`,
+registered in `MainActivity`).
 
 - A GitHub build asks GitHub once a launch, when the title first shows (`main.ts` `checkForUpdate`,
   `Capacitor.Plugins.Updater.check()`): it reads `https://api.github.com/repos/rockenrooster/wishpuff/releases/latest`
@@ -69,9 +69,14 @@ plugin (`UpdaterPlugin.java`, registered in `MainActivity`).
 - While GitHub's number is higher, the title shows a gold "New version! Tap to update" button. Tapping it: Android's
   "Install unknown apps" the first time (allow, come back, tap again); then the APK downloads into the cache
   ("Downloading 42%"), is checked (size, the SHA-256 file, same package, higher version code, same signing key) and
-  goes to a `PackageInstaller` session, whose confirmation is Android's own "update this app?". A failed check is a
-  Toast and nothing installed.
-- `REQUEST_INSTALL_PACKAGES` and the receiver live in `android/app/src/github/AndroidManifest.xml`, merged only into a
+  opens in Android's installer (a FileProvider link: "update this app?", then "App installed" with Done and Open). A
+  failed check is a Toast and nothing installed; the button is free again once the installer has it.
+- **Open, not a restart by itself** (owner, 2026-11-30: "the android updater doesn't seem to successfully re-launch the
+  app after an update"; the fix ported from KITTEN SNACKS). Android closes the app to replace it and does not let it
+  open itself afterwards (a `PackageInstaller` session's success broadcast, `MY_PACKAGE_REPLACED` and an activity link
+  are refused as background activity starts). The installer's own screen outlives the app and ends on "App installed",
+  whose Open brings the updated game straight back.
+- `REQUEST_INSTALL_PACKAGES` lives in `android/app/src/github/AndroidManifest.xml`, merged only into a
   release built with a build number. A Play build must be built without `WP_BUILD_NUMBER`.
 
 ## Cost

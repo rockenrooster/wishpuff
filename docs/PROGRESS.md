@@ -264,5 +264,16 @@ game's functions or dispatched events from JS, which skipped what a finger meets
 - 4 new real-touch checks (73): no hands (her swat lands), a finger held on her, hands up beside Puff a moment, a boop.
 - Critters' shadow casters leave with them (the shadow pass's list grew all session).
 
+**Build 21 (the owner: "the android updater doesn't seem to successfully re-launch the app after an update"):**
+- KITTEN SNACKS' fix ported: the checked download opens in Android's own installer screen (ACTION_VIEW of a
+  FileProvider link) instead of a `PackageInstaller` session. Android closes the app to replace it and lets no app open
+  itself afterwards; the installer's screen outlives the game and ends on "App installed" with Open, which brings it
+  straight back. `ApkInstallReceiver` is gone (docs/RELEASE_PIPELINE.md).
+- The update button was dead on a fresh launch (drawn after the title bound its taps, it only worked once the title
+  was drawn again): it binds its own tap now.
+- Checked on the emulator with a local release-signed build 19 updating itself to GitHub's build 20: first tap
+  downloads, "update this app?", "App installed", Open: build 20 in front. The update from build 20 still runs build
+  20's old updater (closes to the home screen); from build 21 on, updates end on Open.
+
 **Not done / next (the owner's playtest decides):** the sound is accepted ("Sounds are fine"); next the rest of the playtest;
 the difficulty after real play; installing on a phone (only when asked); Google Play is out of scope.

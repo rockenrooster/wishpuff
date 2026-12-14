@@ -1,4 +1,25 @@
-# Wishpuff
+<h1 align="center">Wishpuff</h1>
+
+<p align="center">
+  <b>Take care of the most fragile dandelion in the world.</b><br>
+  A gentle care game for Android and the browser.
+</p>
+
+<p align="center">
+  <a href="https://rockenrooster.github.io/wishpuff/"><img src="https://img.shields.io/badge/Play-in%20your%20browser-ff7eb6?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Play in your browser" height="40"></a>
+  &nbsp;
+  <a href="https://github.com/rockenrooster/wishpuff/releases/latest/download/wishpuff.apk"><img src="https://img.shields.io/badge/Download-Android%20APK-5cb85c?style=for-the-badge&logo=android&logoColor=white" alt="Download the Android APK" height="40"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/rockenrooster/wishpuff/releases/latest"><img src="https://img.shields.io/github/v/release/rockenrooster/wishpuff?label=latest%20build&color=ff7eb6" alt="Latest build"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/title.jpg" width="30%" alt="The title: Puff the dandelion in her pot on a windowsill, with Play, Meadow, Shop, Daily Dew and Album">
+  <img src="docs/images/day.jpg" width="30%" alt="A Day: Puff as a sprout, her four needs at the top, and a tip about the watering can">
+  <img src="docs/images/season.jpg" width="30%" alt="Sunny Windowsill, the spring season: its Days in a grid, the first one open">
+</p>
 
 Puff is the most fragile dandelion in the world. Keep her watered, fed, sunny and happy, and keep every last wisp of
 her fluff on her head through drafts, sneezes, bees, birds, storms and lawnmowers. Then, when her puff is perfect,
